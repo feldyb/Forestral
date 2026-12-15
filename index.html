@@ -477,6 +477,7 @@
 <script src="as2007-forestral.js"></script>
 <script src="as2007-liste.js"></script>
 <script src="forestral-liste.js"></script>
+<script src="native.js"></script>
 <script>
 /* ========== CALCULE AS2007 (motor as2007.js, validat pe ocoalele 5004 si 5005) ========== */
 let AS_READY = null;
@@ -3991,7 +3992,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   <!-- Service Worker -->
   <script>
-    if('serviceWorker' in navigator){
+    if('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())){
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(()=>{});
       });

@@ -1,0 +1,85 @@
+# Construieste APK-ul Android (Capacitor) la fiecare push si il publica la Releases.
+name: APK Android
+
+on:
+  push:
+    branches: [main, liste-as2007]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Pregateste fisierele aplicatiei (offline, fara CDN)
+        run: |
+          mkdir -p build/www/lib
+          cp index.html manifest.json *.png *.js as2007_data.json build/www/
+          rm -f build/www/sw.js
+          cd build
+          npm init -y > /dev/null
+          npm i --no-audit --no-fund xlsx@0.18.5 jspdf@2.5.1 jspdf-autotable@3.5.31 \
+            @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          cp node_modules/xlsx/dist/xlsx.full.min.js node_modules/jspdf/dist/jspdf.umd.min.js \
+             node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.min.js www/lib/
+          sed -i -e 's#https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/#lib/#' \
+                 -e 's#https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/#lib/#' \
+                 -e 's#https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/#lib/#' www/index.html
+          grep -c 'src="lib/' www/index.html
+
+      - name: Proiect Android
+        working-directory: build
+        run: |
+          echo '{"appId":"ro.feldyb.forestral","appName":"Forestral","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+          R=android/app/src/main/res
+          for d in $R/mipmap-*dpi; do
+            cp ../icon-512.png $d/ic_launcher.png; cp ../icon-512.png $d/ic_launcher_round.png; cp ../icon-512.png $d/ic_launcher_foreground.png
+          done
+          rm -rf $R/mipmap-anydpi-v26
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
+          sed -i -e "s/versionCode 1$/versionCode ${{ github.run_number }}/" -e "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: Build APK
+        working-directory: build/android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          # cheie de semnare fixa din secretul KEYSTORE_B64 (daca exista), ca APK-urile noi sa se instaleze peste cele vechi
+          if [ -n "$KEYSTORE_B64" ]; then mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Forestral.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forestral-apk
+          path: build/Forestral.apk
+
+      - name: Publica la Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Forestral APK 1.0.${{ github.run_number }} (${{ github.ref_name }})
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref_name != 'main' }}
+          files: build/Forestral.apk
+          body: |
+            APK Android pentru Forestral (ramura ${{ github.ref_name }}).
+            Instalare: descarca Forestral.apk pe telefon si deschide-l (permite instalarea din surse necunoscute).

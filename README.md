@@ -83,3 +83,12 @@ Algoritmii au fost verificați pe două ocoale (5004 și 5005, ~4.700 elemente):
 4. Exportul „Listă Fișe” în format AS (os<ocol>a.xls / os<ocol>s.xls) se poate reîncărca oricând.
 
 Validare: pe două ocoale reale (5004 UP4 și 5005 UP3) listele sunt identice celulă cu celulă cu cele generate de AS2007, cu excepția L102 VG1/PD la 5005 (diferență ~0,06%).
+
+---
+
+## 🤖 APK Android
+
+La fiecare push, GitHub Actions (`.github/workflows/apk.yml`) construiește APK-ul cu Capacitor și îl publică la **Releases** (`Forestral.apk`).
+- Bibliotecile (SheetJS, jsPDF) sunt incluse în APK, deci aplicația merge complet offline.
+- Fișierele XLS/PDF generate se salvează în `Documents/Forestral` și se deschide meniul de partajare (Drive, WhatsApp, e-mail…).
+- Dacă în setările repo-ului există secretul `KEYSTORE_B64` (keystore în base64, alias `androiddebugkey`, parola `android`), toate APK-urile sunt semnate cu aceeași cheie și se instalează peste versiunea veche fără să pierzi datele. Fără secret, fiecare build are altă cheie.
