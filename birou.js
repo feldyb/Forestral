@@ -36,7 +36,7 @@
     $('#b-copie').onclick = salveazaCopie; $('#banda-copie').onclick = salveazaCopie;
     document.addEventListener('keydown', taste);
     window.addEventListener('beforeunload', (e) => { if (st.ocol && st.faraCopie) { e.preventDefault(); e.returnValue = ''; } });
-    try { const ultim = localStorage.getItem('forestral_birou_ultim'); if (ultim) { const o = await st.depozit.citeste(ultim); if (o) deschideOcol(o); } } catch (e) { /* fără ultim ocol */ }
+    try { const ultim = localStorage.getItem('forestral_birou_ultim'); if (ultim) { const o = await st.depozit.citeste(ultim); if (o) await deschideOcol(o); } } catch (e) { /* fără ultim ocol */ }
     arata(st.ocol ? 'culegere' : 'ocol');
   }
 
@@ -56,7 +56,7 @@
   }
   function stareCurenta() {
     if (!st.ocol || !st.up) return null;
-    const e = ForestralValidare.valideaza(st.ocol.A, st.ocol.S, st.ocol.structura, st.up, st.ocol.eco);
+    const e = ForestralValidare.valideaza(st.ocol.A, st.ocol.S, st.ocol.structura, st.up, ecoUP());
     return { erori: e, stare: ForestralValidare.stareUP(e, st.up), n: e.filter((x) => !x.avertisment).length };
   }
   function bara() {
@@ -70,7 +70,7 @@
   }
   function selectorUP(onChange) {
     const u = upuri(); if (!st.up && u.length) st.up = u[0];
-    const sel = document.createElement('select'); sel.innerHTML = u.map((x) => `<option value="${x}"${x === st.up ? ' selected' : ''}>UP ${x}</option>`).join('');
+    const sel = document.createElement('select'); sel.innerHTML = u.map((x) => `<option value="${esc(x)}"${x === st.up ? ' selected' : ''}>UP ${esc(x)}</option>`).join('');
     sel.onchange = () => { st.up = N(sel.value); st.ua = null; st.dif = {}; bara(); onChange(); };
     return sel;
   }
@@ -94,14 +94,22 @@
     descarca(`ocol_${st.ocol.cod}_${azi}.json`, new Blob([ForestralDB.laJSON(st.ocol)], { type: 'application/json' }));
     st.faraCopie = false; salveazaAcum(); toast('✓ Copie salvată: ocol_' + st.ocol.cod + '_' + azi + '.json');
   }
-  function deschideOcol(o) {
+  async function deschideOcol(o) {
+    if (st.ocol && st.ocol !== o) {
+      if (st.deSalvat) await salveazaAcum();
+      if (st.deSalvat && !confirm(`Modificările ocolului ${st.ocol.cod} nu s-au putut salva în browser. Le pierzi dacă deschizi alt ocol. Continui? (Anulează și apasă „Salvează copie” ca să le păstrezi.)`)) return false;
+    }
+    clearTimeout(st.timer); st.conflicte = [];
     st.ocol = o; st.ua = null; st.dif = {}; st.erori = null; st.deSalvat = false; st.faraCopie = false;
     const u = upuri(); st.up = u.length ? u[0] : 0;
     try { localStorage.setItem('forestral_birou_ultim', o.cod); } catch (e) { /* fără */ }
+    return true;
   }
 
   // ---------- tastatură ----------
+  function terminaEditarea() { const a = document.activeElement; if (a && a.matches && a.matches('#zona input')) a.blur(); }
   function taste(e) {
+    if (['F2', 'F3', 'F9'].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) terminaEditarea();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salveazaCopie(); return; }
     if (st.sectiune !== 'culegere' || !st.ocol) return;
     if (e.key === 'F2') { e.preventDefault(); uaNoua(); }
@@ -130,17 +138,18 @@
     $('#o-nou').onclick = async () => {
       const cod = $('#o-cod').value.trim(); if (!/^\d{3,6}$/.test(cod)) { toast('Codul ocolului e format din cifre (ex. 5004)'); return; }
       if (await st.depozit.citeste(cod) && !confirm('Există deja ocolul ' + cod + '. Îl înlocuiești cu unul gol?')) return;
-      deschideOcol(ForestralDB.ocolNou({ cod, os: $('#o-os').value.trim(), denumire: $('#o-den').value.trim() })); await salveazaAcum(); arata('structura');
+      if (!await deschideOcol(ForestralDB.ocolNou({ cod, os: $('#o-os').value.trim(), denumire: $('#o-den').value.trim() }))) return; await salveazaAcum(); arata('structura');
     };
     $('#o-imp').onclick = () => importa([...$('#o-fis').files]);
     const l = await st.depozit.lista();
     $('#o-lista').innerHTML = l.length ? `<table class="t"><tr><th>Cod</th><th>Denumire</th><th>Modificat</th><th></th></tr>${l.map((o) => `<tr><td>${esc(o.cod)}</td><td>${esc(o.denumire)}</td>
       <td>${o.modificat ? new Date(o.modificat).toLocaleString('ro-RO') : ''}</td><td><button class="mic p" data-d="${esc(o.cod)}">Deschide</button> <button class="mic" data-x="${esc(o.cod)}">Șterge</button></td></tr>`).join('')}</table>`
       : 'Niciun ocol salvat încă.';
-    $$('[data-d]').forEach((b) => { b.onclick = async () => { deschideOcol(await st.depozit.citeste(b.dataset.d)); arata('culegere'); }; });
+    $$('[data-d]').forEach((b) => { b.onclick = async () => { if (await deschideOcol(await st.depozit.citeste(b.dataset.d))) arata('culegere'); }; });
     $$('[data-x]').forEach((b) => { b.onclick = async () => {
       if (!confirm('Ștergi ocolul ' + b.dataset.x + ' din browser? Copiile în fișier nu sunt afectate.')) return;
-      await st.depozit.sterge(b.dataset.x); if (st.ocol && st.ocol.cod === b.dataset.x) st.ocol = null; arata('ocol');
+      if (st.ocol && st.ocol.cod === b.dataset.x) { clearTimeout(st.timer); st.ocol = null; st.deSalvat = false; st.faraCopie = false; st.conflicte = []; }
+      await st.depozit.sterge(b.dataset.x); arata('ocol');
     }; });
     if (st.conflicte.length) arataConflicte();
   }
@@ -155,7 +164,7 @@
         if (j && j.versiune !== undefined) {
           const o = ForestralDB.dinJSON(t);
           if (await st.depozit.citeste(o.cod) && !confirm(`Ocolul ${o.cod} există deja în browser. Îl înlocuiești cu copia din ${f.name}?`)) continue;
-          deschideOcol(o); await salveazaAcum(); rap.push(`✓ ${f.name}: ocolul ${o.cod} restaurat (${o.A.length} UA)`);
+          if (!await deschideOcol(o)) continue; await salveazaAcum(); rap.push(`✓ ${f.name}: ocolul ${o.cod} restaurat (${o.A.length} UA)`);
         } else {
           const lista = Array.isArray(j) ? j : (j && j.lista) || [];
           if (!st.ocol) { rap.push(`✗ ${f.name}: deschide sau creează întâi ocolul`); continue; }
@@ -166,9 +175,9 @@
       const xa = fisiere.find((x) => /^os\d+a\.xlsx?$/.test(nume(x))), xs = fisiere.find((x) => /^os\d+s\.xlsx?$/.test(nume(x)));
       if (xa || xs) {
         if (!xa || !xs) rap.push('✗ Pentru fișe sunt necesare ambele fișiere: os<ocol>a.xls și os<ocol>s.xls');
-        else {
+        else xls: {
           const cod = nume(xa).match(/^os(\d+)a/)[1];
-          if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); deschideOcol(ex || ForestralDB.ocolNou({ cod })); }
+          if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); break xls; } }
           const wa = XLSX.read(await citesteFisier(xa)), ws = XLSX.read(await citesteFisier(xs));
           const d = ForestralImport.dinXls(wa, ws);
           const r = ForestralDB.reuneste(st.ocol, d); st.conflicte.push(...r.conflicte);
@@ -177,7 +186,7 @@
       }
       for (const f of fisiere.filter((x) => /^tot\d+\.dbf$/.test(nume(x)))) {
         const cod = nume(f).match(/^tot(\d+)/)[1];
-        if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); deschideOcol(ex || ForestralDB.ocolNou({ cod })); }
+        if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); continue; } }
         st.ocol.structura = ForestralDBF.structuraDinTot(ForestralDBF.citesteDbf(await citesteFisier(f)).randuri);
         const v = ForestralImport.verificaNrUA(st.ocol.structura, st.ocol.A);
         rap.push(`✓ ${f.name}: ${st.ocol.structura.ups.length} UP-uri` + (v.length ? ` — numărul de UA diferă: ${v.map((x) => `UP ${x.up} (structură ${x.asteptat}, fișe ${x.gasit})`).join(', ')}` : st.ocol.A.length ? ' — numărul de UA corespunde pe toate UP-urile' : ''));
@@ -210,8 +219,8 @@
       <div class="card"><div class="rand"><label>O.S. <input id="s-os" size="4" value="${esc(o.os)}"></label><label>Denumire <input id="s-den" size="34" value="${esc(o.denumire)}"></label></div></div>
       <div class="card"><h3 style="margin-top:0">Unități de producție</h3>
       <table class="t" id="s-ups"><tr><th>UP</th><th>ANJ</th><th>ANJV</th><th>Perioadă</th><th>Suprafață (ha)</th><th>NRUA (structură)</th><th>UA în fișe</th><th></th></tr>
-      ${ups.map((u, i) => `<tr class="${u.up === st.up ? 'sel' : ''}" data-i="${i}"><td>${u.up}</td>${['anj', 'anjv', 'period', 'sprt', 'nrua'].map((k) => `<td><input data-k="${k}" value="${esc(u[k])}" size="6"></td>`).join('')}
-      <td class="num">${nrua(u.up)}</td><td><button class="mic" data-sel="${u.up}">SUP-uri</button> <button class="mic" data-del="${i}">×</button></td></tr>`).join('')}</table>
+      ${ups.map((u, i) => `<tr class="${u.up === st.up ? 'sel' : ''}" data-i="${i}"><td>${esc(u.up)}</td>${['anj', 'anjv', 'period', 'sprt', 'nrua'].map((k) => `<td><input data-k="${k}" value="${esc(u[k])}" size="6"></td>`).join('')}
+      <td class="num">${nrua(u.up)}</td><td><button class="mic" data-sel="${esc(u.up)}">SUP-uri</button> <button class="mic" data-del="${i}">×</button></td></tr>`).join('')}</table>
       <div class="rand" style="margin-top:8px"><input id="s-nou" size="4" placeholder="nr. UP"><button id="s-add">Adaugă UP</button></div></div>
       <div class="card" id="s-sups"></div>`;
     $('#s-os').onchange = (e) => { o.os = e.target.value.trim(); marcheazaModificat(); };
@@ -223,7 +232,7 @@
       ups.push({ up: n, anj: new Date().getFullYear(), anjv: 0, nrua: 0, sprt: 0, stare: 0, period: 1, sups: [] }); ups.sort((a, b) => a.up - b.up); st.up = n; marcheazaModificat(); arata('structura'); };
     const u = ups.find((x) => x.up === st.up), box = $('#s-sups');
     if (!u) { box.innerHTML = '<p class="nota">Alege un UP pentru a-i vedea subunitățile.</p>'; return; }
-    box.innerHTML = `<h3 style="margin-top:0">Subunități (SUP) — UP ${u.up}</h3><table class="t"><tr><th>SUP</th><th>Suprafață (ha)</th><th>Ciclu (ani)</th><th></th></tr>
+    box.innerHTML = `<h3 style="margin-top:0">Subunități (SUP) — UP ${esc(u.up)}</h3><table class="t"><tr><th>SUP</th><th>Suprafață (ha)</th><th>Ciclu (ani)</th><th></th></tr>
       ${u.sups.map((s, i) => `<tr data-j="${i}"><td><input data-k="sup" value="${esc(s.sup)}" size="2"></td><td><input data-k="spr" value="${esc(s.spr)}" size="8"></td><td><input data-k="cic" value="${esc(s.cic)}" size="4"></td><td><button class="mic" data-dj="${i}">×</button></td></tr>`).join('')}</table>
       <div class="rand" style="margin-top:8px"><button id="s-addsup">Adaugă SUP</button><span class="nota">Suma SUP: ${u.sups.reduce((x, s) => x + N(s.spr), 0).toFixed(2)} ha</span></div>`;
     $$('tr[data-j] input', box).forEach((inp) => { inp.onchange = () => { const s = u.sups[+inp.closest('tr').dataset.j]; s[inp.dataset.k] = inp.dataset.k === 'sup' ? inp.value.trim().toUpperCase() : N(inp.value); marcheazaModificat(); }; });
@@ -260,6 +269,8 @@
   // valoarea scrisă: text pentru câmpurile text (ua2 păstrează spațiul din față), număr pentru restul, gol = ''
   const FIX = new Set(['ua2', 'cel', 'mel']);   // câmpuri cu lățime fixă AS2007: spațiile din față contează
   const valoare = (k, v) => { if (TEXT.has(k)) return FIX.has(k) ? v.replace(/\s+$/, k === 'ua2' ? '' : '').toUpperCase() : v.trim().toUpperCase(); const t = v.trim().replace(',', '.'); if (t === '') return ''; const x = Number(t); return isNaN(x) ? t : x; };
+  // ca în fisaLaAS: subparcelele (FLS<30) se păstrează cu spațiu înainte (' B'); terenurile speciale fără (V, L)
+  const formaUA2 = (u, fls) => { const s = S(u).trim(); return s.length === 1 && N(fls) < 30 ? ' ' + s : s; };
   const uaCurenta = () => (st.ocol && st.ua ? st.ocol.A.find((a) => cheieUA(a) === st.ua) : null);
   const elementeUA = (a) => st.ocol.S.filter((e) => cheieUA(e) === cheieUA(a));
   const compTel = (a) => (S(a.cel1).trim() ? S(a.cel1).trim() + ' ' + S(a.cpr1) + ' ' + S(a.cel).replace(/\s+0(?=\s|$)/g, '').trim() : '');
@@ -277,7 +288,7 @@
     const f = ($('#c-filtru') || { value: '' }).value.trim().toUpperCase();
     const rows = st.ocol.A.filter((a) => N(a.up) === st.up).sort((x, y) => N(x.ua1) - N(y.ua1) || S(x.ua2).localeCompare(S(y.ua2)))
       .filter((a) => !f || [a.ua1 + S(a.ua2).trim(), a.sup, a.tp, a.ts, a.fls].map((x) => S(x).toUpperCase()).join(' ').includes(f));
-    const err = new Set((st.erori || []).filter((e) => !e.avertisment).map((e) => cheieUA(e)));
+    const err = new Set(eroriUP().filter((e) => !e.avertisment).map((e) => cheieUA(e)));
     $('#c-uas').innerHTML = `<tr><th>UA</th><th>SUP</th><th>FLS</th><th>SPR</th><th>TS</th><th>TP</th><th>TA</th><th>LP1</th><th>Compoziție-țel</th><th>Elem.</th></tr>` +
       (rows.length ? rows.map((a) => `<tr data-k="${esc(cheieUA(a))}" class="${cheieUA(a) === st.ua ? 'sel' : ''}"><td${err.has(cheieUA(a)) ? ' class="err"' : ''}>${esc(a.ua1)}${esc(S(a.ua2).trim())}</td><td>${esc(a.sup)}</td><td>${esc(a.fls)}</td>
         <td class="num">${esc(a.spr)}</td><td>${esc(a.ts)}</td><td>${esc(a.tp)}</td><td>${esc(a.ta)}</td><td>${esc(a.lp1)}</td><td>${esc(compTel(a))}</td><td class="num">${elementeUA(a).length}</td></tr>`).join('')
@@ -287,7 +298,7 @@
   function fisa(focus) {
     const box = $('#c-fisa'); if (!box) return; const a = uaCurenta();
     if (!a) { box.innerHTML = '<div class="card nota">Alege o UA din tabel.</div>'; return; }
-    const errCamp = new Set((st.erori || []).filter((e) => cheieUA(e) === cheieUA(a) && !e.elm && !e.avertisment).map((e) => e.camp));
+    const errCamp = new Set(eroriUP().filter((e) => cheieUA(e) === cheieUA(a) && !e.elm && !e.avertisment).map((e) => e.camp));
     const els = elementeUA(a);
     box.innerHTML = `<div class="card"><div class="rand"><h2 style="margin:0">UA ${esc(a.ua1)}${esc(S(a.ua2).trim())}</h2>
         <button id="c-calc" title="F9">Calculează (F9)</button><button id="c-el" title="F3">Element nou (F3)</button><button id="c-del">Șterge UA</button></div>
@@ -297,8 +308,11 @@
       </table></div><p class="nota" style="margin-top:6px">Câmpurile calculate goale (CPC, HMC, DMC, VOL la INV=1, CRSC, VEX…) se completează cu F9; celulele galbene diferă de calcul (valoarea calculată e în dreptul mouse-ului).</p></div>`;
     $$('[data-a]', box).forEach((inp) => { inp.onchange = () => {
       const k = inp.dataset.a, v = valoare(k, inp.value), vechi = cheieUA(a);
-      if (['ua1', 'ua2'].includes(k)) { const nou = { ...a, [k]: v }; if (st.ocol.A.some((x) => x !== a && cheieUA(x) === cheieUA(nou))) { toast('Există deja UA ' + nou.ua1 + S(nou.ua2).trim()); inp.value = a[k]; return; }
-        elementeUA(a).forEach((e) => { e[k] = v; }); a[k] = v; st.ua = cheieUA(a); if (st.ua !== vechi) listaUA(); }
+      if (['ua1', 'ua2', 'fls'].includes(k)) {
+        const nou = { ...a, [k]: v }; nou.ua2 = formaUA2(nou.ua2, nou.fls);
+        if (cheieUA(nou) !== vechi && st.ocol.A.some((x) => x !== a && cheieUA(x) === cheieUA(nou))) { toast('Există deja UA ' + nou.ua1 + S(nou.ua2).trim()); inp.value = a[k]; return; }
+        elementeUA(a).forEach((e) => { e.ua1 = nou.ua1; e.ua2 = nou.ua2; }); a[k] = v; a.ua1 = nou.ua1; a.ua2 = nou.ua2; st.ua = cheieUA(a); if (st.ua !== vechi) listaUA();
+      }
       else a[k] = v;
       marcheazaModificat(); if (['sup', 'fls', 'spr', 'ts', 'tp', 'ta', 'lp1', 'cel1', 'cpr1', 'cel'].includes(k)) listaUA();
     }; });
@@ -335,21 +349,23 @@
   }
 
   // ================= ECRAN: VALIDARE / STARE UP =================
+  const eroriUP = () => (st.erori && st.erori.up === st.up ? st.erori.lista : []);
   function ecranValidare(z) {
     z.innerHTML = `<h2>Validare</h2><div class="card"><div class="rand" id="v-up"><button class="p" id="v-go">Validează UP</button><label><input type="checkbox" id="v-av" checked> arată avertismentele</label></div>
       <div id="v-rez" style="margin-top:10px"></div></div>`;
     $('#v-up').prepend(selectorUP(() => arata('validare')));
     const rez = () => {
-      const e = st.erori || []; const arataAv = $('#v-av').checked;
+      const e = eroriUP(); const arataAv = $('#v-av').checked;
       const vz = e.filter((x) => arataAv || !x.avertisment); const n = e.filter((x) => !x.avertisment).length;
       $('#v-rez').innerHTML = `<p><b>${n ? n + ' erori' : 'Nicio eroare'}</b>${e.length - n ? `, ${e.length - n} avertismente` : ''} în UP ${st.up}.</p>` + (vz.length ? `<div class="erori"><table class="t"><tr><th>Nr.</th><th>Cod</th><th>Mesaj</th><th>UA</th><th>Element</th><th>Câmp</th></tr>
         ${vz.map((x, i) => `<tr data-i="${e.indexOf(x)}" class="${x.avertisment ? 'av' : ''}"><td>(${x.nr})${x.avertisment ? ' (a)' : ''}</td><td>${esc(x.cod)}</td><td style="white-space:normal;max-width:520px">${esc(x.mesaj)}</td><td>${esc(x.ua1)}${esc(S(x.ua2).trim())}</td><td>${esc(x.elm || '')}</td><td>${esc(x.camp.toUpperCase())}</td></tr>`).join('')}</table></div>` : '');
       $$('#v-rez tr[data-i]').forEach((tr) => { tr.onclick = () => { const x = e[+tr.dataset.i]; st.ua = cheieUA(x); arata('culegere');
         if (x.elm) { const els = elementeUA(uaCurenta()); const i = els.findIndex((el) => S(el.elm).trim().toUpperCase() === x.elm); fisa(`#c-els tr[data-i="${i}"] [data-e="${x.camp}"]`); } else fisa(`[data-a="${x.camp}"]`); }; });
     };
-    $('#v-go').onclick = () => { st.erori = ForestralValidare.valideaza(st.ocol.A, st.ocol.S, st.ocol.structura, st.up, ecoUP()); rez(); bara(); };
+    const valideaza = () => { st.erori = { up: st.up, lista: ForestralValidare.valideaza(st.ocol.A, st.ocol.S, st.ocol.structura, st.up, ecoUP()) }; };
+    $('#v-go').onclick = () => { valideaza(); rez(); bara(); };
     $('#v-av').onchange = rez;
-    if (!st.erori || (st.erori.length && st.erori[0].up !== st.up)) st.erori = ForestralValidare.valideaza(st.ocol.A, st.ocol.S, st.ocol.structura, st.up, ecoUP());
+    if (!st.erori || st.erori.up !== st.up) valideaza();
     rez();
   }
   function ecranStare(z) {
@@ -374,7 +390,7 @@
     z.innerHTML = `<h2>Prognoză (L30.5)</h2><div class="card"><div class="rand" id="p-up"></div>
       <p style="margin:10px 0"><b>Introduceți posibilitatea adoptată</b> (m³/an), pe subunități, pentru fiecare deceniu.</p>
       <table class="t"><tr><th>SUP</th><th>Elemente</th><th>Valori</th></tr>
-      ${sups.map((s) => DECENII.map((d, i) => `<tr><td>${i === 0 ? s : ''}</td><td>Posibilitate adoptată (${d})</td><td><input data-s="${s}" data-i="${i}" value="${p[s] && p[s][i] ? p[s][i] : ''}" size="8"></td></tr>`).join('')).join('')}
+      ${sups.map((s) => DECENII.map((d, i) => `<tr><td>${i === 0 ? esc(s) : ''}</td><td>Posibilitate adoptată (${d})</td><td><input data-s="${esc(s)}" data-i="${i}" value="${p[s] && p[s][i] ? esc(p[s][i]) : ''}" size="8"></td></tr>`).join('')).join('')}
       </table><p class="nota" style="margin-top:8px">Gol = 0, ca în AS2007. Atenție: valorile se păstrează în ocol, dar <b>încă nu modifică lista 305</b> — regula exactă din AS2007 e în verificare; lista folosește deocamdată posibilitatea calculată.</p></div>`;
     $('#p-up').appendChild(selectorUP(() => arata('prognoza')));
     $$('[data-s]').forEach((inp) => { inp.onchange = () => { const s = inp.dataset.s; p[s] = p[s] || [0, 0, 0, 0]; p[s][+inp.dataset.i] = N(inp.value); marcheazaModificat(); }; });

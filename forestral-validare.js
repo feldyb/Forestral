@@ -27,6 +27,8 @@
   function coduri(spec) {
     const s = new Set();
     spec.split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => {
+      const l = x.match(/^(\d)([A-Z])-(\d)([A-Z])$/);   // 5C-5F: interval de litere
+      if (l && l[1] === l[3]) { for (let c = l[2].charCodeAt(0); c <= l[4].charCodeAt(0); c++) s.add(l[1] + String.fromCharCode(c)); return; }
       const m = x.match(/^([A-Z]*)(\d+)-([A-Z]*)(\d+)$/);
       if (m && m[1] === m[3] && m[2].length === m[4].length) { for (let i = +m[2]; i <= +m[4]; i++) s.add(m[1] + String(i).padStart(m[2].length, '0')); }
       else s.add(x);
@@ -184,12 +186,22 @@
   });
 
   // ---------- reguli încrucișate (60–128) ----------
+  const FCT1_E = coduri('5A,5C-5F'), FCT1_M = coduri('1A,1H,1I,2A-2F,2H-2J,3B,3C,3E,3F,3H,3J,3K,4A,4C,4E,4F,4I,4K,5G,5I-5K');
   const fara = (a) => fIn('14-17,23-25')(a) || fls(a) > 30;
   ua(60, 'SUP-FLS-FCT1', 'SUP necorelat cu FLS sau FCT1', (a) => {
     const s = T(a.sup);
     if (fara(a) && s) return ['sup'];
     if (fIn('21,22')(a) && !['E', 'M', 'K'].includes(s)) return ['sup'];
     if (s && ['E', 'M', 'K'].includes(s) && !fIn('21,22')(a) && !fara(a) && fls(a) !== 40) return ['sup'];
+    if (!s && fIn('11-13')(a)) return ['sup'];
+    if (fIn('21,22')(a)) {
+      const f = T(a.fct1);
+      // listele lme2 sunt din 2009: categoriile apărute ulterior (5O, 3I, 4G, acceptate de AS2007 pe 5004) nu se resping;
+      // se respinge doar o categorie care, după lme2, aparține altui SUP
+      if (s === 'E' && (FCT1_M.has(f) || f === '5H')) return ['fct1'];
+      if (s === 'K' && f !== '5H') return ['fct1'];
+      if (s === 'M' && (FCT1_E.has(f) || f === '5H')) return ['fct1'];
+    }
     return [];
   });
   ua(61, 'SUP-REG', 'SUP=Q,Y,U => REG=5', (a) => daca(['Q', 'Y', 'U'].includes(T(a.sup)) && N(a.reg) !== 5, 'reg'));
@@ -389,7 +401,7 @@
     const out = [];
     A.filter((a) => up === undefined || N(a.up) === N(up)).forEach((a) => {
       const u = structura && structura.ups ? structura.ups.find((x) => x.up === N(a.up)) : null;
-      const c = { els: elems.get(cheie(a)) || [], sups: u ? new Set(u.sups.map((s) => T(s.sup))) : null, eco: ecoOk, ecoPROV };
+      const c = { els: elems.get(cheie(a)) || [], sups: u ? new Set(u.sups.map((s) => T(s.sup))) : (structura ? new Set() : null), eco: ecoOk, ecoPROV };   // UP absent din structură: niciun SUP nu e în „totalul de control”
       const loc = { up: N(a.up), ua1: a.ua1, ua2: a.ua2 };
       R.forEach((r) => {
         const pune = (camp, elm) => out.push({ nr: r.nr, cod: r.cod, mesaj: r.mesaj, ...loc, ...(elm ? { elm } : {}), camp, ...(r.avertisment ? { avertisment: true } : {}) });
