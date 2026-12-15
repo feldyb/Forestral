@@ -1,0 +1,6 @@
+{
+  "name": "forestral",
+  "private": true,
+  "scripts": { "test": "node --test \"test/**/*.test.js\"" },
+  "devDependencies": { "xlsx": "0.18.5", "fake-indexeddb": "^6.0.0" }
+}
