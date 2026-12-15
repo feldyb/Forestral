@@ -14,7 +14,7 @@ def ok(nume, cond, info=''):
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        ctx = b.new_context(accept_downloads=True, viewport={'width': 1366, 'height': 900}); ctx.route('**/cdnjs.cloudflare.com/**', lib)
+        ctx = b.new_context(accept_downloads=True, viewport={'width': 1366, 'height': 900}, service_workers='allow'); ctx.route('**/cdnjs.cloudflare.com/**', lib)
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
         pg.goto('http://localhost:8833/birou.html'); pg.wait_for_timeout(800)
         # import os5004a/s.xls + tot5004.dbf
@@ -78,7 +78,28 @@ try:
         dl.value.save_as(OUT + '/copie.json'); ok('copie JSON', json.load(open(OUT + '/copie.json'))['versiune'] == 1)
         with pg.expect_download() as dl: pg.click('#z-xls')
         dl.value.save_as(OUT + '/os5004a.xls'); ok('export os5004a.xls', os.path.getsize(OUT + '/os5004a.xls') > 100000)
+        # ciclu complet: șterge ocolul, restaurează din copie, aceleași liste
+        pg.click('#meniu a[data-s=ocol]'); pg.wait_for_timeout(400); pg.click('[data-x="5004"]'); pg.wait_for_timeout(400)
+        ok('ocol șters', pg.evaluate('() => Birou.ocol') is None)
+        pg.click('#meniu a[data-s=salvare]'); pg.set_input_files('#z-fis', OUT + '/copie.json'); pg.click('#z-rest'); pg.wait_for_timeout(1500)
+        ok('restaurat din copie', pg.evaluate('() => Birou.ocol && [Birou.ocol.A.length, Birou.ocol.prognoza[4].A[0]]') == [790, 1500])
+        pg.click('#meniu a[data-s=liste]'); pg.select_option('#l-up select', '4'); pg.wait_for_timeout(300)
+        with pg.expect_download() as dl: pg.click('#l-xls')
+        dl.value.save_as(OUT + '/liste_dupa_restaurare.xlsx')
+        import zipfile
+        f1 = [zipfile.ZipFile(OUT + '/liste_500404.xlsx').read(n) for n in sorted(zipfile.ZipFile(OUT + '/liste_500404.xlsx').namelist()) if 'worksheets' in n]
+        f2 = [zipfile.ZipFile(OUT + '/liste_dupa_restaurare.xlsx').read(n) for n in sorted(zipfile.ZipFile(OUT + '/liste_dupa_restaurare.xlsx').namelist()) if 'worksheets' in n]
+        ok('aceleași liste după restaurare', f1 == f2 and len(f1) > 50, len(f1))
         ok('fără erori JS în pagină', not errs, errs)
+        # offline: după prima încărcare, fără rețea
+        pg.wait_for_function('navigator.serviceWorker && navigator.serviceWorker.controller !== null || true'); pg.reload(); pg.wait_for_timeout(1500)
+        ok('service worker activ', pg.evaluate('() => !!navigator.serviceWorker.controller'))
+        ctx.set_offline(True); pg.reload(); pg.wait_for_timeout(1500)
+        ok('offline: pagina se deschide cu ocolul', pg.evaluate('() => Birou.ocol && Birou.ocol.cod') == '5004')
+        pg.click('#meniu a[data-s=liste]'); pg.select_option('#l-up select', '4'); pg.wait_for_timeout(300)
+        with pg.expect_download() as dl: pg.click('[data-x="011"]')
+        dl.value.save_as(OUT + '/l500404_011_offline.xls'); ok('offline: lista 011 generată', os.path.getsize(OUT + '/l500404_011_offline.xls') > 1000)
+        ctx.set_offline(False)
         # stocare blocata
         ctx2 = b.new_context(); ctx2.route('**/cdnjs.cloudflare.com/**', lib); ctx2.add_init_script('Object.defineProperty(window, "indexedDB", {value: undefined});')
         p2 = ctx2.new_page(); p2.goto('http://localhost:8833/birou.html'); p2.wait_for_timeout(800)
