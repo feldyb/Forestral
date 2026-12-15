@@ -1,6 +1,13 @@
 {
   "name": "forestral",
   "private": true,
-  "scripts": { "test": "node --test \"test/**/*.test.js\"" },
-  "devDependencies": { "xlsx": "0.18.5", "fake-indexeddb": "^6.0.0" }
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.0.0",
+    "jspdf": "^2.5.1",
+    "jspdf-autotable": "^3.5.31",
+    "xlsx": "0.18.5"
+  }
 }

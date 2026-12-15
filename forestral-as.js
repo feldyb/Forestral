@@ -114,7 +114,13 @@
   const numeFisier = (p, cod, ext) => 'l' + p.ocol + String(p.up).padStart(2, '0') + '_' + cod + '.' + ext;
 
   // PDF in stilul AS2007: titlu centrat, antet DS/OS/UP/Pag., tabel cu zerourile lasate goale
-  function pdfLista(doc, cod, titlu, t, p, prima) {
+  // mod: 'telefon' (8 mm), 'conferinta' (20 mm stanga pe toate paginile), 'final' (20 mm stanga la paginile impare, dreapta la pare)
+  function margini(mod, pagina) {
+    if (mod === 'conferinta') return { left: 20, right: 8 };
+    if (mod === 'final') return pagina % 2 ? { left: 20, right: 8 } : { left: 8, right: 20 };
+    return { left: 8, right: 8 };
+  }
+  function pdfLista(doc, cod, titlu, t, p, prima, mod) {
     const ncol = t[0].length, lat = ncol > 9 || t.some((r) => r.some((x) => typeof x === 'string' && x.length > 70));
     if (!prima) doc.addPage('a4', lat ? 'l' : 'p'); else if (lat !== doc._lat) { /* orientarea primei pagini e stabilita la creare */ }
     const W = doc.internal.pageSize.getWidth();
@@ -124,7 +130,8 @@
     const antet = [t[0].map((x) => S(x).toUpperCase())];
     let pag = 0;
     doc.autoTable({
-      head: antet, body: corp, startY: 22, theme: 'grid', margin: { top: 22, left: 8, right: 8, bottom: 10 },
+      head: antet, body: corp, startY: 22, theme: 'grid', margin: { top: 22, bottom: 10, ...margini(mod, 1) },
+      willDrawPage: (d) => { const g = doc.internal.getCurrentPageInfo ? doc.internal.getCurrentPageInfo().pageNumber : d.pageNumber; Object.assign(d.settings.margin, margini(mod, g)); },
       styles: { font: text ? 'courier' : 'helvetica', fontSize: ncol > 16 ? 5.5 : ncol > 11 ? 6.5 : 7.5, cellPadding: 0.8, lineWidth: 0.1, lineColor: [80, 80, 80], textColor: [0, 0, 0], overflow: text ? 'visible' : 'linebreak' },
       headStyles: { fillColor: [235, 235, 235], textColor: [0, 0, 0], fontStyle: 'bold', halign: 'center' },
       columnStyles: text ? {} : Object.fromEntries(t[0].map((_, j) => [j, { halign: j < 2 ? 'left' : 'right' }])),

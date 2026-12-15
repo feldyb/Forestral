@@ -20,5 +20,19 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Forestral Birou",
+      "short_name": "Birou",
+      "description": "Lucrul de birou pe un ocol întreg (PC)",
+      "url": "birou.html",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

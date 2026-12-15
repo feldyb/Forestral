@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1b5e2e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Forestral Birou</title>
+<link rel="stylesheet" href="birou.css">
+</head>
+<body>
+<header class="sus">
+  <b>🌲 Forestral Birou</b>
+  <div class="info"><span id="b-ocol">Niciun ocol deschis</span><span id="b-up"></span><span id="b-stare" class="stare" hidden></span></div>
+  <div class="dr"><span id="b-salvat" class="nota" style="color:#dfe"></span><button id="b-copie" title="Ctrl+S">Salvează copie</button></div>
+</header>
+<div id="banda" class="banda"><span id="banda-text">Datele nu se pot salva în browser. Salvează o copie în fișier.</span><button id="banda-copie">Salvează copie</button></div>
+<div class="corp">
+  <nav id="meniu">
+    <a data-s="ocol" class="on">Ocol</a>
+    <a data-s="structura">Structură OS/UP/SUP</a>
+    <a data-s="eco">Schemă eco-tipologică</a>
+    <div class="sep"></div>
+    <a data-s="culegere">Culegere</a>
+    <a data-s="validare">Validare</a>
+    <a data-s="stare">Stare UP</a>
+    <a data-s="prognoza">Prognoză</a>
+    <a data-s="liste">Liste</a>
+    <div class="sep"></div>
+    <a data-s="salvare">Salvare / restaurare</a>
+    <div class="sep"></div>
+    <a href="index.html" style="color:var(--g)">↩ Forestral (telefon)</a>
+  </nav>
+  <main id="zona"></main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="as2007.js"></script>
+<script src="as2007-forestral.js"></script>
+<script src="as2007-liste.js"></script>
+<script src="forestral-as.js"></script>
+<script src="forestral-dbf.js"></script>
+<script src="forestral-import.js"></script>
+<script src="forestral-db.js"></script>
+<script src="forestral-validare.js"></script>
+<script src="forestral-culegere.js"></script>
+<script src="birou.js"></script>
+</body>
+</html>
