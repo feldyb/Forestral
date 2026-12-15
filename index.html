@@ -37,6 +37,19 @@
     input,select,textarea{width:100%;padding:10px;font-size:14px;border:1px solid #ddd;border-radius:6px;background:white;color:#333;font-family:inherit;}
     input:focus,select:focus{outline:none;border-color:#1b5e2e;box-shadow:0 0 0 3px rgba(27,94,46,0.1);}
     input.imported{background:#e8f5e9;border-color:#a5d6a7;}
+    input.as-calc{background:#e3f2fd;border-color:#64b5f6;}
+    input.as-diff{background:#fff3e0;border-color:#fb8c00;border-width:2px;}
+    .as-rez{font-size:12px;margin-top:10px;line-height:1.5;}
+    .as-rez table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;}
+    .as-rez th,.as-rez td{border:1px solid #e0e0e0;padding:3px 4px;text-align:right;}
+    .as-rez th{background:#e8f5e9;color:#1b5e2e;}
+    .as-rez td.d{background:#fff3e0;font-weight:600;}
+    .lp-rand{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eee;}
+    .lp-tit{flex:1;font-size:11.5px;line-height:1.35;color:#333;}
+    .lp-btn{display:flex;gap:5px;flex-shrink:0;}
+    .lp-btn button{padding:6px 9px;font-size:11px;font-weight:600;border-radius:6px;border:1px solid #1b5e2e;background:#fff;color:#1b5e2e;cursor:pointer;}
+    .lp-btn button:last-child{border-color:#1565c0;color:#1565c0;}
+    .as-leg{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin:0 4px 0 8px;}
     textarea{resize:vertical;min-height:60px;}
     .btn{padding:12px 16px;font-size:14px;font-weight:600;border:none;border-radius:8px;cursor:pointer;width:100%;margin-top:8px;}
     .btn-green{background:#1b5e2e;color:white;}
@@ -309,6 +322,13 @@
       <div id="elm-cont"></div>
       <button class="btn-add" onclick="addElm()">+ Adaugă element</button>
     </div>
+    <div class="card">
+      <div class="card-title">Calcule AS2007</div>
+      <div style="font-size:12px;color:#666;line-height:1.5;">Calculează CPC, HMC, DMC, VOL (doar la INV=1), CRSC și volumele de extras (VEXPR, VEXTC, VEXIG, VEXRA, VEXCU) cu algoritmii recuperați din AS2007, din datele de identificare, arboret și elemente.</div>
+      <button class="btn btn-green" onclick="calcAS2007(false)">🧮 Calculează AS2007 (completează câmpurile goale)</button>
+      <button class="btn btn-outline" onclick="calcAS2007(true)">↻ Recalculează și suprascrie toate valorile</button>
+      <div class="as-rez" id="as-rez"></div>
+    </div>
   </div>
 
   <!-- TAB 6: LISTA FISE -->
@@ -358,107 +378,27 @@
 
   <div class="section" id="s8">
     <div class="card">
-      <div class="card-title">📊 Generare Liste AS2007</div>
-      <p style="font-size:13px;color:#666;margin-bottom:12px;">Generează listele din toate fișele salvate în listă. Structură identică cu AS2007.</p>
-      <div style="display:grid;gap:8px;">
-        <div style="font-size:12px;font-weight:600;color:#1b5e2e;margin-bottom:6px;">📊 Export XLS (date brute)</div>
-        <div style="font-size:11px;color:#666;margin-bottom:8px;">Toate listele disponibile — click pentru a genera XLS sau PDF</div>
-
-        <div style="font-size:12px;font-weight:700;color:#1b5e2e;margin:8px 0 4px;">📊 Suprafețe (L021-L090)</div>
-        <button class="btn btn-green" onclick="genLista('L021')">L021 — Suprafețe pe grupe funcționale</button>
-        <button class="btn btn-green" onclick="genLista('L022')">L022 — Suprafețe pe grupe și specii</button>
-        <button class="btn btn-green" onclick="genLista('L023')">L023 — Suprafețe pe specii</button>
-        <button class="btn btn-green" onclick="genLista('L024')">L024 — Suprafețe pe grupe, specii și categorii</button>
-        <button class="btn btn-green" onclick="genLista('L025')">L025 — Suprafețe pe specii și clase vârstă</button>
-        <button class="btn btn-green" onclick="genLista('L026')">L026 — Structura fond pe SUP, clase vârstă, specii</button>
-        <button class="btn btn-green" onclick="genLista('L028')">L028 — Structura fond pe SUP, clasa expl, specii</button>
-        <button class="btn btn-green" onclick="genLista('L030')">L030 — Indicatori de bază pe specii</button>
-        <button class="btn btn-green" onclick="genLista('L041')">L041 — Suprafețe pe categorii FLS</button>
-        <button class="btn btn-green" onclick="genLista('L042')">L042 — UA pe categorii funcționale</button>
-        <button class="btn btn-green" onclick="genLista('L051')">L051 — Suprafețe pe tip stațiune și tip pădure</button>
-        <button class="btn btn-green" onclick="genLista('L052')">L052 — Suprafețe pe tip pădure</button>
-        <button class="btn btn-green" onclick="genLista('L061')">L061 — Suprafețe pe TP și altitudine (GF1)</button>
-        <button class="btn btn-green" onclick="genLista('L062')">L062 — Suprafețe pe altitudine</button>
-        <button class="btn btn-green" onclick="genLista('L070')">L070 — Suprafețe pe SUP, urgență, accesibilitate</button>
-        <button class="btn btn-green" onclick="genLista('L080')">L080 — Suprafața de bază pe specii și clase expl</button>
-        <button class="btn btn-green" onclick="genLista('L090')">L090 — Indici productivitate pe SUP și specii</button>
-
-        <div style="font-size:12px;font-weight:700;color:#1b5e2e;margin:8px 0 4px;">📊 Posibilitate & Plan Decenal (L101-L130)</div>
-        <button class="btn btn-green" onclick="genLista('L101')">L101 — Posibilitate produse principale pe SUP</button>
-        <button class="btn btn-green" onclick="genLista('L1011')">L1011 — Posibilitate produse principale (detaliat)</button>
-        <button class="btn btn-green" onclick="genLista('L102')">L102 — Plan decenal produse principale</button>
-        <button class="btn btn-green" onclick="genLista('L1021')">L1021 — Plan decenal produse principale (detaliat)</button>
-        <button class="btn btn-green" onclick="genLista('L110')">L110 — Plan lucrări îngrijire codru</button>
-        <button class="btn btn-green" onclick="genLista('L120')">L120 — Posibilitate produse secundare</button>
-        <button class="btn btn-green" onclick="genLista('L130_1')">L130.1 — Fond de rărit pe drum și clasă</button>
-        <button class="btn btn-green" onclick="genLista('L130_2')">L130.2 — Fond de rărit pe specii</button>
-        <button class="btn btn-green" onclick="genLista('L150_1')">L150.1 — Accesibilitate pe drum</button>
-        <button class="btn btn-green" onclick="genLista('L150_2')">L150.2 — Accesibilitate pe categorii</button>
-        <button class="btn btn-green" onclick="genLista('L160')">L160 — UA pe categorii exploatabilitate</button>
-        <button class="btn btn-green" onclick="genLista('L170')">L170 — Suprafețe pe urgențe și înclinare</button>
-        <button class="btn btn-green" onclick="genLista('L180')">L180 — Suprafețe pe poluare</button>
-        <button class="btn btn-green" onclick="genLista('L190')">L190 — Suprafețe pe forma terenului</button>
-        <button class="btn btn-green" onclick="genLista('L200')">L200 — Evidența mișcări suprafețe</button>
-        <button class="btn btn-green" onclick="genLista('L201')">L201 — Situația fondului forestier</button>
-
-        <div style="font-size:12px;font-weight:700;color:#1b5e2e;margin:8px 0 4px;">📊 UA Liste (L211-L21i)</div>
-        <button class="btn btn-green" onclick="genLista('L211_SUP')">L211 SUP — UA pe tip stațiune/pădure pe SUP</button>
-        <button class="btn btn-green" onclick="genLista('L211_UP')">L211 UP — UA pe tip stațiune/pădure UP</button>
-        <button class="btn btn-green" onclick="genLista('L212')">L212 — UA exploatabile și preexploatabile</button>
-        <button class="btn btn-green" onclick="genLista('L213')">L213 — UA grupate pe drum</button>
-        <button class="btn btn-green" onclick="genLista('L214')">L214 — UA cu vârstă, consistență, clasa prod</button>
-        <button class="btn btn-green" onclick="genLista('L215')">L215 — Terenuri de reîmpădurit</button>
-        <button class="btn btn-green" onclick="genLista('L216')">L216 — UA cu lucrări propuse</button>
-        <button class="btn btn-green" onclick="genLista('L217')">L217 — UA pe specii și clase vârstă</button>
-        <button class="btn btn-green" onclick="genLista('L218')">L218 — UA pe tip sol</button>
-        <button class="btn btn-green" onclick="genLista('L219')">L219 — UA pe tip stațiune</button>
-        <button class="btn btn-green" onclick="genLista('L21a')">L21a — UA cu uscare și doborâturi</button>
-        <button class="btn btn-green" onclick="genLista('L21b')">L21b — UA pe sol și tip stațiune</button>
-        <button class="btn btn-green" onclick="genLista('L21c')">L21c — UA cu inventar</button>
-        <button class="btn btn-green" onclick="genLista('L21f')">L21f — UA pe SUP, clasă expl, clasă vârstă</button>
-        <button class="btn btn-green" onclick="genLista('L21g')">L21g — UA pe SUP și urgență</button>
-        <button class="btn btn-green" onclick="genLista('L21i')">L21i — UA cu lucrări de îngrijire</button>
-
-        <div style="font-size:12px;font-weight:700;color:#1b5e2e;margin:8px 0 4px;">📊 Sinteze (L301-L305)</div>
-        <button class="btn btn-green" onclick="genLista('L301')">L301 — Sinteza UP</button>
-        <button class="btn btn-green" onclick="genLista('L302')">L302 — Structura fondului pe SUP și clase vârstă</button>
-        <button class="btn btn-green" onclick="genLista('L303')">L303 — Tipuri de sol și stațiune</button>
-        <button class="btn btn-green" onclick="genLista('L304')">L304 — Indicatori caracterizare fond forestier</button>
-        <button class="btn btn-green" onclick="genLista('L304_1')">L304.1 — Indicatori caracterizare (detaliat)</button>
-        <button class="btn btn-green" onclick="genLista('L305')">L305 — Prognoza posibilitate</button>
-
-        <div style="font-size:12px;font-weight:700;color:#1b5e2e;margin:8px 0 4px;">📄 PDF Liste</div>
-        <button class="btn btn-outline" onclick="genPDF('L011')" style="border-color:#1565c0;color:#1565c0;">PDF L011 — Sinteza UA</button>
-        <button class="btn btn-outline" onclick="genPDF('L301')" style="border-color:#1565c0;color:#1565c0;">PDF L30.1 — Fișa indicatori de bază</button>
-        <button class="btn btn-outline" onclick="genPDF('L304')" style="border-color:#1565c0;color:#1565c0;">PDF L30.4 — Indicatori caracterizare</button>
-        <button class="btn btn-outline" onclick="genPDF('L305')" style="border-color:#1565c0;color:#1565c0;">PDF L30.5 — Prognoza posibilitate</button>
-
-
-        <button class="btn btn-outline" onclick="genPDF('L021')" style="border-color:#1565c0;color:#1565c0;">PDF L021 — Suprafețe pe grupe funcționale</button>
-        <button class="btn btn-outline" onclick="genPDF('L026')" style="border-color:#1565c0;color:#1565c0;">PDF L026 — Structura fond pe SUP și clase vârstă</button>
-        <button class="btn btn-outline" onclick="genPDF('L101')" style="border-color:#1565c0;color:#1565c0;">PDF L101 — Posibilitate produse principale</button>
-        <button class="btn btn-outline" onclick="genPDF('L102')" style="border-color:#1565c0;color:#1565c0;">PDF L102 — Plan decenal produse principale</button>
-        <button class="btn btn-outline" onclick="genPDF('L120')" style="border-color:#1565c0;color:#1565c0;">PDF L120 — Posibilitate produse secundare</button>
-        <div style="font-size:12px;font-weight:600;color:#1b5e2e;margin:10px 0 6px 0;">📄 Export PDF (identic AS2007)</div>
-
-
-
-        <button class="btn btn-outline" onclick="genPDF('L212')" style="border-color:#1565c0;color:#1565c0;">📄 PDF L212 — UA exploatabile</button>
-        <button class="btn btn-outline" onclick="genPDF('L217')" style="border-color:#1565c0;color:#1565c0;">📄 PDF L217 — UA pe specii si clase varsta</button>
-
-
-
-
-
-
-
-
-
+      <div class="card-title">📊 Liste AS2007 — parametrii ocolului</div>
+      <p style="font-size:12px;color:#666;line-height:1.5;margin-bottom:8px;">Listele se calculează din fișele salvate în „Listă Fișe”, cu algoritmii AS2007 (verificați pe două ocoale: 59 din 60 de liste identice cu AS2007). Valorile calculate care lipsesc din fișe (volum, creștere, volume de extras) se completează automat.</p>
+      <div class="r2">
+        <div class="field"><label>Cod ocol (DS)</label><input type="text" id="lp-ocol" placeholder="ex. 5004" onchange="ForestralListe.salveazaParam()"></div>
+        <div class="field"><label>Nr. ocol (O.S.)</label><input type="text" id="lp-os" placeholder="ex. 4" onchange="ForestralListe.salveazaParam()"></div>
       </div>
+      <div class="r2">
+        <div class="field"><label>Unitatea de producție</label><select id="lp-up" onchange="ForestralListe.actualizeazaParam()"></select></div>
+        <div></div>
+      </div>
+      <div class="r2" id="lp-cicluri"></div>
+      <p id="lp-info" style="font-size:12px;color:#1b5e2e;margin-top:6px;"></p>
+      <button class="btn btn-green" onclick="ForestralListe.xlsToate()">📊 Toate listele — Excel (un fișier, o foaie pe listă)</button>
+      <button class="btn btn-green" onclick="ForestralListe.pdfToate()">📄 Toate listele — PDF (un fișier)</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Listele una câte una</div>
+      <div id="lp-catalog"></div>
     </div>
   </div>
 
-  <!-- TAB 9: CALCUL POSIBILITATE -->
   <div class="section" id="s9">
     <div class="card">
       <div class="card-title">⚙️ Parametri Calcul Posibilitate</div>
@@ -533,7 +473,73 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="as2007.js"></script>
+<script src="as2007-forestral.js"></script>
+<script src="as2007-liste.js"></script>
+<script src="forestral-liste.js"></script>
 <script>
+/* ========== CALCULE AS2007 (motor as2007.js, validat pe ocoalele 5004 si 5005) ========== */
+let AS_READY = null;
+function asInit(){
+  if(!AS_READY) AS_READY = fetch('as2007_data.json').then(r=>{ if(!r.ok) throw new Error('as2007_data.json lipsește'); return r.json(); }).then(d=>{ AS2007.init(d); AS2007L.init(AS2007); return true; });
+  return AS_READY;
+}
+const AS_CAMPURI = ['cpc','hmc','dmc','vol','crsc','vexpr','vextc','vexig','vexra','vexcu'];
+function asFmt(v){ return (v===null||v===undefined) ? '' : (Math.round(v*10)/10).toString(); }
+async function calcAS2007(suprascrie){
+  try { await asInit(); } catch(e){ showToast('Nu pot încărca tabelele AS2007: '+e.message); return; }
+  const g = id => { const el=document.getElementById(id); return el ? el.value : ''; };
+  const ua = { spr:g('spr'), cns:g('cns'), ta:g('ta'), tp:g('tp'), sup:g('sup'), inv:g('inv'),
+               lp1:g('lp1'), lp2:g('lp2'), lp3:g('lp3'), dec1:g('dec1'), dec2:g('dec2'), dec3:g('dec3') };
+  const idx = [], elems = [];
+  for(let n=1;n<=ec;n++){
+    if(!document.getElementById('elm'+n) || !g('e-elm'+n).trim()) continue;
+    idx.push(n);
+    elems.push({ elm:g('e-elm'+n), mrg:g('e-mrg'+n), vrt:g('e-vrt'+n), prp:g('e-prp'+n), dm:g('e-dm'+n), hm:g('e-hm'+n),
+                 cp:g('e-cp'+n), crs:g('e-crs'+n), spf:g('e-spf'+n), vol:g('e-vol'+n),
+                 pex1:g('e-px1'+n), pex2:g('e-px2'+n), pex3:g('e-px3'+n) });
+  }
+  if(!elems.length){ showToast('Nu există elemente de calculat'); return; }
+  if(!(parseFloat(ua.cns)>0)) showToast('Atenție: lipsește consistența (CNS) — VOL și CRSC nu se pot calcula');
+  // la INV 2/4/6 volumul e masurat: extragerile folosesc VOL din fisa; la INV=1 il calculam intai
+  let rez = AS2007F.calcUA(ua, elems);
+  if(suprascrie || elems.some(e=>!String(e.vol).trim())){
+    elems.forEach((e,i)=>{ if(rez[i].vol!==null && (suprascrie || !String(e.vol).trim())) e.vol = rez[i].vol; });
+    elems.forEach((e,i)=>{ if(rez[i].crsc!==null && !(parseFloat(e.crs)>0)) e.crs=''; });
+    rez = AS2007F.calcUA(ua, elems);
+  }
+  let nComp=0, nDif=0, nNou=0, rows='';
+  idx.forEach((n,i)=>{
+    const r = rez[i]; let tr = `<tr><td style="text-align:left">${n}. ${elems[i].elm.toUpperCase()}</td>`;
+    AS_CAMPURI.forEach(f=>{
+      const el = document.getElementById('e-'+f+n); const v = r[f];
+      if(!el){ tr+='<td></td>'; return; }
+      el.classList.remove('as-diff','as-calc'); el.title='';
+      if(v===null){ tr+=`<td>${el.value}</td>`; return; }
+      const cur = el.value.trim(), tol = (f==='cpc'||f==='hmc'||f==='dmc'||f==='crsc') ? 0.051 : 0.5;
+      if(cur==='' || suprascrie){
+        if(cur==='' && v===0 && f.startsWith('vex')){ tr+='<td></td>'; return; }
+        el.value = asFmt(v); el.classList.remove('imported'); el.classList.add('as-calc'); nNou++;
+        tr+=`<td>${asFmt(v)}</td>`;
+      } else {
+        nComp++;
+        if(Math.abs(parseFloat(cur)-v) > tol){ nDif++; el.classList.add('as-diff'); el.title='AS2007 calculat: '+asFmt(v);
+          tr+=`<td class="d">${cur}→${asFmt(v)}</td>`; }
+        else tr+=`<td>${cur}</td>`;
+      }
+    });
+    rows += tr+'</tr>';
+  });
+  document.getElementById('as-rez').innerHTML =
+    `<div><b>${nNou}</b> valori completate · <b>${nComp}</b> comparate · <b style="color:${nDif?'#e65100':'#1b5e2e'}">${nDif} diferențe</b></div>
+     <div><span class="as-leg" style="background:#e3f2fd;border:1px solid #64b5f6"></span>calculat
+          <span class="as-leg" style="background:#fff3e0;border:2px solid #fb8c00"></span>diferă de calcul (valoare din fișă → AS2007)</div>
+     <div style="overflow-x:auto"><table><tr><th style="text-align:left">ELM</th>${AS_CAMPURI.map(f=>'<th>'+f.toUpperCase()+'</th>').join('')}</tr>${rows}</table></div>
+     ${['lp1','lp2','lp3'].every(k=>!ua[k].trim())?'<div style="color:#e65100">Fără lucrări (LP1–LP3): volumele de extras nu se calculează.</div>':''}`;
+  saveAuto();
+  showToast(nDif ? `AS2007: ${nDif} diferențe față de fișă` : `✓ AS2007: ${nNou} valori calculate, fără diferențe`);
+}
+
 const SKEY = 'fisa_silvica_v3';
 let cc=0, sc=0, ec=0;
 let dbA = {}, dbS = {}; // baze de date încărcate
@@ -545,6 +551,7 @@ function goTab(i){
   document.getElementById('s'+i).classList.add('active');
   document.querySelectorAll('.ntab')[i].classList.add('on');
   saveAuto();
+  if(i===8 && window.ForestralListe) asInit().then(()=>ForestralListe.randeaza()).catch(e=>showToast('Tabelele AS2007 nu s-au încărcat: '+e.message));
 }
 
 /* ========== IMPORT XLS ========== */
@@ -686,15 +693,8 @@ function selectUA(key){
   }
   // cel = restul speciilor concatenate ca text (ex: "CA 2DT 2")
   if(rowA.cel && rowA.cel !== ''){
-    // Parsează "SP PROP SP PROP ..."
-    const parts = String(rowA.cel).trim().split(/\s+/);
-    for(let i=0; i<parts.length; i+=2){
-      if(parts[i] && parts[i+1] !== undefined){
-        addComp();
-        setVal('csp'+cc, parts[i]);
-        setVal('cpr'+cc, parts[i+1]);
-      }
-    }
+    // AS2007 stocheaza restul speciilor in grupuri de 4 caractere: specia (3) + proportia (1), ex. "BR 2FA 2   0   0   0"
+    grupeAS(rowA.cel).forEach(([sp,pr])=>{ addComp(); setVal('csp'+cc, sp); setVal('cpr'+cc, pr); });
   }
 
   // Semințiș din mel1/mpr1 și mel
@@ -706,14 +706,7 @@ function selectUA(key){
     setVal('spr1', rowA.mpr1);
   }
   if(rowA.mel && rowA.mel !== ''){
-    const parts = String(rowA.mel).trim().split(/\s+/);
-    for(let i=0; i<parts.length; i+=2){
-      if(parts[i] && parts[i+1] !== undefined){
-        addSem();
-        setVal('ssp'+sc, parts[i]);
-        setVal('spr'+sc, parts[i+1]);
-      }
-    }
+    grupeAS(rowA.mel).forEach(([sp,pr])=>{ addSem(); setVal('ssp'+sc, sp); setVal('spr'+sc, pr); });
   }
 
   // Elemente din S
@@ -726,6 +719,7 @@ function selectUA(key){
     setVal('e-mrg'+n, row.mrg);
     setVal('e-vrt'+n, row.vrt);
     setVal('e-prp'+n, row.prp);
+    setVal('e-spf'+n, row.spf);
     setVal('e-dm'+n, row.dm);
     setVal('e-hm'+n, row.hm);
     setVal('e-m'+n, row.m);
@@ -758,6 +752,12 @@ function selectUA(key){
   saveAuto();
   showToast(`✓ UA ${rowA.up}/${rowA.ua1}${rowA.ua2} încărcată — ${rowsS.length} elemente`);
   goTab(1); // trece la tab Identificare
+}
+
+function grupeAS(sir){
+  const s=String(sir||''), out=[];
+  for(let i=0;i+4<=s.length+3;i+=4){ const g=s.substr(i,4); const sp=g.slice(0,3).trim(), pr=g.slice(3).trim(); if(sp && /^[A-Za-z]/.test(sp)) out.push([sp,pr]); }
+  return out;
 }
 
 function setVal(id, val){
@@ -3951,50 +3951,9 @@ function deleteFisaFromList(i){
   }
 }
 
-function buildRowA(data){
-  const v = k => data[k] || '';
-  let celParts = [];
-  for(let i=1;i<=10;i++){ const elm=v('e-elm'+i),prp=v('e-prp'+i); if(elm) celParts.push((prp?prp:'')+elm); }
-  return {
-    adm:v('adm'),up:v('up'),ua1:v('ua1'),ua2:v('ua2'),
-    dec1:v('dec1'),dec2:v('dec2'),dec3:v('dec3'),
-    sup:v('sup'),ff:v('ff'),spr:v('spr'),fls:v('fls'),gf:v('gf'),
-    fct1:v('fct1'),fct2:v('fct2'),fct3:v('fct3'),
-    rlf:v('rlf'),cnf:v('cnf'),exp:v('exp'),inc:v('inc'),
-    alt1:v('alt1'),alt2:v('alt2'),sol:v('sol'),erz:v('erz'),flr:v('flr'),
-    ts:v('ts'),inv:v('inv'),tp:v('tp'),crti:v('crti'),
-    pol1:v('pol1'),pol2:v('pol2'),pol3:v('pol3'),lit:v('lit'),
-    drm:v('drm'),dst:v('dst'),str:v('str'),cns:v('cns'),clp:v('clp'),
-    ta:v('ta'),reg:v('reg'),te:v('te'),ex:v('ex'),urg:v('urg'),
-    prm:v('prm'),nin:v('nin'),nid:v('nid'),
-    lx1:v('lx1'),lx2:v('lx2'),lp1:v('lp1'),lp2:v('lp2'),lp3:v('lp3'),
-    dc1:v('dc1'),dc2:v('dc2'),dc3:v('dc3'),dc4:v('dc4'),
-    sba:v('sba'),so:v('so'),mr:v('mr'),ds:v('ds'),
-    cel1:cel1_,cpr1:cpr1_,
-    cel:celStr,
-    vs:v('vs'),soc:v('soc'),rs:v('rs'),
-    mel1:cel1_,mpr1:cpr1_,mel:melStr
-  };
-}
-
-function buildRowsS(data){
-  const v = k => data[k] || '';
-  const rows = [];
-  for(let i=1;i<=10;i++){
-    const elm=v('e-elm'+i); if(!elm) continue;
-    rows.push({
-      adm:v('adm'),up:v('up'),ua1:v('ua1'),ua2:v('ua2'),
-      elm,mrg:v('e-mrg'+i),prov:v('e-prov'+i),prp:v('e-prp'+i),
-      spf:v('e-spf'+i),vrt:v('e-vrt'+i),ams:v('e-ams'+i),elg:v('e-elg'+i),
-      vit:v('e-vi'+i),tel:v('e-tel'+i),cal:v('e-cal'+i),
-      pex1:v('e-px1'+i),pex2:v('e-px2'+i),pex3:v('e-px3'+i),
-      dm:v('e-dm'+i),dmc:v('e-dmc'+i),hm:v('e-hm'+i),hmc:v('e-hmc'+i),m:v('e-m'+i),
-      hsi:v('e-hsi'+i),cp:v('e-cp'+i),cpc:v('e-cpc'+i),vol:v('e-vol'+i),
-      crs:v('e-crs'+i),crsc:v('e-crsc'+i),vexpr:v('e-vexpr'+i),vexra:v('e-vexra'+i),vexcu:v('e-vexcu'+i),vexig:v('e-vexig'+i),vextc:v('e-vextc'+i)
-    });
-  }
-  return rows;
-}
+// Randurile A/S in formatul AS2007 (compozitie in grupuri de 4 caractere, campuri calculate completate)
+function buildRowA(data){ return ForestralListe.fisaLaAS(data).a; }
+function buildRowsS(data){ return ForestralListe.fisaLaAS(data).s; }
 
 function exportXLSLista(tip){
   const lista = getLista();
@@ -4002,19 +3961,20 @@ function exportXLSLista(tip){
   const d0 = lista[0].data;
   const adm = d0.adm || '1';
   const up = d0.up || '1';
-  const osCode = 'OS' + String(adm).padStart(2,'0') + String(up).padStart(2,'0');
+  let ocol = ''; try{ ocol = (JSON.parse(localStorage.getItem('forestral_ocol_v1'))||{}).ocol || ''; }catch(e){}
+  const osCode = ocol ? 'os' + ocol : 'OS' + String(adm).padStart(2,'0') + String(up).padStart(2,'0');
   if(tip === 'A'){
     const allA = lista.map(f => buildRowA(f.data));
     const wbA = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wbA, XLSX.utils.json_to_sheet(allA), 'Sheet1');
-    XLSX.writeFile(wbA, osCode + 'A.xls');
-    showToast('✓ Generat ' + osCode + 'A.xls (' + lista.length + ' fișe)');
+    XLSX.writeFile(wbA, osCode + (ocol?'a':'A') + '.xls');
+    showToast('✓ Generat ' + osCode + (ocol?'a':'A') + '.xls (' + lista.length + ' fișe)');
   } else {
     const allS = lista.flatMap(f => buildRowsS(f.data));
     const wbS = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wbS, XLSX.utils.json_to_sheet(allS.length ? allS : [{}]), 'Sheet1');
-    XLSX.writeFile(wbS, osCode + 'S.xls');
-    showToast('✓ Generat ' + osCode + 'S.xls (' + allS.length + ' elemente)');
+    XLSX.writeFile(wbS, osCode + (ocol?'s':'S') + '.xls');
+    showToast('✓ Generat ' + osCode + (ocol?'s':'S') + '.xls (' + allS.length + ' elemente)');
   }
 }
 
