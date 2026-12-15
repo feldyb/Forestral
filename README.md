@@ -82,4 +82,4 @@ Algoritmii au fost verificați pe două ocoale (5004 și 5005, ~4.700 elemente):
 3. Descarcă o listă (XLS / PDF) sau **Toate listele** (un .xlsx cu câte o foaie pe listă, sau un PDF cu toate).
 4. Exportul „Listă Fișe” în format AS (os<ocol>a.xls / os<ocol>s.xls) se poate reîncărca oricând.
 
-Validare: pe două ocoale reale (5004 UP4 și 5005 UP3) listele sunt identice celulă cu celulă cu cele generate de AS2007, cu excepția L102 VG1/PD la 5005 (diferență ~0,06%).
+
