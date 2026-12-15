@@ -12,6 +12,8 @@ Aplicație mobilă PWA pentru completarea fișelor de descriere silvică în ter
 - **Salvare JSON** — salvează și reîncarcă date între sesiuni
 - **Salvare automată** — datele se păstrează în browser
 - **Funcționare offline** — după prima deschidere nu mai ai nevoie de internet
+- **Liste AS2007 (Excel și PDF)** — din fișele din „Listă Fișe” generează toate cele 60 de liste ale amenajamentului (L011…L305, inclusiv L21x, posibilitatea L101/L102/L1021/L301), cu aceleași reguli ca AS2007; o listă sau toate odată, în .xls sau .pdf
+- **Calcule AS2007** — în tab-ul Elemente: CPC, HMC, DMC, VOL (la INV=1), CRSC și volumele de extras (VEXPR, VEXTC, VEXIG, VEXRA, VEXCU), cu algoritmii recuperați din AS2007; la fișele importate marchează valorile care diferă de calcul
 
 ---
 
@@ -26,6 +28,7 @@ Aplicație mobilă PWA pentru completarea fișelor de descriere silvică în ter
 | Semințiș | Specii și proporții semințiș utilizabil |
 | Elemente | Date dendrometrice pe elemente (ELM) |
 | Export | Export formular vizual, salvare/încărcare JSON |
+| Liste AS2007 | Parametrii ocolului (cod, O.S., UP, ciclu pe SUP) și generarea listelor în Excel/PDF |
 
 ---
 
@@ -45,6 +48,9 @@ Aplicația se instalează cu iconița Forestral și funcționează complet offli
 index.html      — aplicația principală
 manifest.json   — configurație PWA
 sw.js           — service worker (cache offline)
+as2007.js       — motorul de calcul AS2007 (fără dependențe)
+as2007-forestral.js — legătura motorului cu fișa (calcul pe UA)
+as2007_data.json    — tabelele de calcul extrase din as2007.exe
 icon-192.png    — icoană 192×192
 icon-512.png    — icoană 512×512
 ```
@@ -58,6 +64,22 @@ icon-512.png    — icoană 512×512
 - PWA cu Service Worker pentru funcționare offline
 - localStorage pentru salvare automată
 
+## 🧮 Calcule AS2007 — validare
+
+Algoritmii au fost verificați pe două ocoale (5004 și 5005, ~4.700 elemente): CPC, HMC, DMC, VOL, CRSC, VEXTC, VEXCU — 100% identice cu AS2007; VEXPR, VEXIG, VEXRA — peste 99% (diferențele rămase sunt UA-uri cu date nerecalculate în AS2007). Nu înlocuiește AS2007 pentru lucrări oficiale.
+
 ---
 
 *Dezvoltat pentru uz intern silvic — România 🇷🇴*
+
+
+---
+
+## 📋 Liste AS2007 pentru un ocol nou
+
+1. Completează fișele (Identificare, Relief & Sol, Arboret, Semințiș, Elemente) și salvează fiecare UA în **Listă Fișe**. Câmpurile calculate (CPC, HMC, DMC, VOL la INV=1, CRSC, volume de extras) pot rămâne goale — se calculează automat.
+2. Deschide tab-ul **Liste AS2007**: cod ocol (ex. 5004), număr O.S., UP și ciclul pentru fiecare SUP cu produse principale (ex. A = 100 / 120).
+3. Descarcă o listă (XLS / PDF) sau **Toate listele** (un .xlsx cu câte o foaie pe listă, sau un PDF cu toate).
+4. Exportul „Listă Fișe” în format AS (os<ocol>a.xls / os<ocol>s.xls) se poate reîncărca oricând.
+
+Validare: pe două ocoale reale (5004 UP4 și 5005 UP3) listele sunt identice celulă cu celulă cu cele generate de AS2007, cu excepția L102 VG1/PD la 5005 (diferență ~0,06%).

@@ -1,9 +1,16 @@
-const CACHE_NAME = 'forestral-v3';
+const CACHE_NAME = 'forestral-v6';
 const ASSETS = [
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './as2007.js',
+  './as2007-forestral.js',
+  './as2007_data.json',
+  './as2007-liste.js',
+  './forestral-liste.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
 ];
 
