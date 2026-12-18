@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forestral-v6';
+const CACHE_NAME = 'forestral-v7';
 const ASSETS = [
   './index.html',
   './manifest.json',

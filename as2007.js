@@ -298,26 +298,36 @@
   }
 
   // ---------- procedeul suprafetei (lista 102), fara volumul VG ----------
+  // Procedeul suprafetei (lis102 din as2007.exe): SFM1 = arborete din tipurile de padure 12,13,14,21,22,23,41,42 (primele 2 cifre ale TP),
+  // ST6 = GF+FCT1 in 21B/21C; perioada 30 ani daca SFM1/ST >= 20%, altfel 20 ani; cheia PAR102 = perioada|ciclu (ciclu < 100 -> 100)
   function procedeulSuprafetei(uas, elems, ciclu, lp) {
-    ciclu = ciclu || 120; lp = lp || T.PAR102[(30) + '|' + ciclu]; const NR = lp.length, sum = (a) => a.reduce((s, v) => s + v, 0);
-    const spOf = (ta, te) => { let ws = 0; for (let i = 1; i < NR; i++) { ws += lp[i - 1]; if (ta + ws > te) return i; } return NR; };
-    const sp = Array.from({ length: NR }, (_, k) => Math.round(sum(uas.filter((u) => spOf(u.ta, u.te) === k + 1).map((u) => u.spr)) * 100) / 100);
-    const r2 = (x) => Math.round(x * 100) / 100;
-    const sfm1 = r2(sum(uas.map((u) => u.spr))), st6 = r2(sum(uas.filter((u) => u.gf === 2).map((u) => u.spr)));
+    ciclu = ciclu || 120; const sum = (a) => a.reduce((s, v) => s + v, 0), r2 = (x) => Math.round(x * 100) / 100;
+    const st = r2(sum(uas.map((u) => u.spr)));
+    const tp2 = (u) => String(u.tp === undefined || u.tp === null ? '' : u.tp).trim().padStart(4, ' ').slice(0, 2);
+    const sfm1 = r2(sum(uas.filter((u) => ['12', '13', '14', '21', '22', '23', '41', '42'].includes(tp2(u))).map((u) => u.spr)));
+    const st6 = r2(sum(uas.filter((u) => ['21B', '21C'].includes(String(u.gf) + String(u.fct1 || '').trim().toUpperCase())).map((u) => u.spr)));
     const su1 = r2(sum(uas.filter((u) => u.urg >= 11 && u.urg <= 15).map((u) => u.spr))), su2 = r2(sum(uas.filter((u) => u.urg >= 21 && u.urg <= 28).map((u) => u.spr)));
-    const st = sfm1; let w1 = 0, w2 = 0, wmin = 9999.9;
+    const per = st && rnd(sfm1 / st * 100) >= 20 ? 30 : 20;
+    lp = lp || T.PAR102[per + '|' + (ciclu < 100 ? 100 : ciclu)] || T.PAR102['30|' + ciclu]; const NR = lp.length;
+    const spOf = (ta, te) => { let ws = 0; for (let i = 1; i < NR; i++) { ws += lp[i - 1]; if (ta + ws > te) return i; } return NR; };
+    const sp = Array.from({ length: NR }, (_, k) => r2(sum(uas.filter((u) => spOf(u.ta, u.te) === k + 1).map((u) => u.spr))));
+    let w1 = 0, w2 = 0, wmin = 9999.9;
     for (let i = 0; i < NR; i++) { w1 += sp[i]; w2 += lp[i]; wmin = Math.min(wmin, rnd(w1 / w2, 1)); }
     wmin = Math.min(wmin, rnd(st / ciclu, 1)); const M = rnd(lp[0] * wmin, 1), spn = rnd(st / ciclu * lp[0], 1);
-    let E = 0;
-    if (st6 >= rnd(0.75 * st, 1)) {
-      if (sp[0] >= spn && sp[1] >= spn) E = sp[0] - spn;
-      else if (sp[0] >= spn && sp[1] < spn && sp[0] + sp[1] >= 2 * spn) E = sp[0] + sp[1] - 2 * spn;
-      else if (sp[0] >= spn && sp[1] + sp[2] >= 2 * spn) E = sp[0] + sp[1] + sp[2] - 3 * spn;
+    const [s1, s2, s3] = [sp[0] || 0, sp[1] || 0, sp[2] || 0], mare = st6 > rnd(0.75 * st, 1); let E = 0;
+    if (per === 30) {
+      if (mare && s1 > spn && s2 > spn) E = s1 - spn;
+      if (mare && s1 > spn && s2 <= spn && s1 + s2 > 2 * spn) E = s1 + s2 - 2 * spn;
+    } else {
+      if (mare && s1 > spn && s2 + s3 > 2 * spn) E = s1 - spn;
+      if (mare && s1 > spn && s2 < spn && s3 > spn && s1 + s2 > 2 * spn) E = s1 + s2 - 2 * spn;
+      if (mare && s1 > spn && s3 < spn && s1 + s2 + s3 > 3 * spn) E = s1 + s2 + s3 - 3 * spn;
     }
-    const WW = spn ? E * 100 / spn : 0; const Q = WW === 0 ? 1 : WW > 150 ? 1.2 : (WW >= 11 && WW <= 30) ? 1.04 : 1.02;
+    const WW = spn ? E * 100 / spn : 0;
+    const Q = WW === 0 ? 1 : WW > 150 ? 1.2 : (WW >= 11 && WW <= 30) ? 1.04 : ((WW >= 1 && WW <= 10) || (WW >= 31 && WW <= 150)) ? 1.02 : 0;
     const sp1p = rnd(Q * M, 1); const sp1d = Q === 1 ? sp1p : (su1 + su2 >= sp1p ? sp1p : (su1 + su2 < M ? M : su1 + su2));
     const pi = rnd(sum(elems.filter((e) => /^P[1-9]/.test(String(e.lp1 || '').trim())).map((e) => e.vol * e.spr * (e.pex1 === 99 ? 100 : e.pex1) / 100)));
-    return { SFM1: sfm1, ST6: st6, SU1: su1, SU2: su2, SP: sp, M, E: r2(E), Q, SP1P: sp1p, SP1D: sp1d, PI: pi, LP: lp };
+    return { ST: st, SFM1: sfm1, ST6: st6, SU1: su1, SU2: su2, SP: sp, M, E: r2(E), Q, SP1P: sp1p, SP1D: sp1d, PI: pi, LP: lp, PER: per };
   }
 
   // ---------- validare dupa catalogul de erori lme2 ----------
