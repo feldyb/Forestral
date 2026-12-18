@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forestral-v7';
+const CACHE_NAME = 'forestral-v10';
 const ASSETS = [
   './index.html',
   './manifest.json',
@@ -7,8 +7,21 @@ const ASSETS = [
   './as2007.js',
   './as2007-forestral.js',
   './as2007_data.json',
+  './as2007_data.js',
   './as2007-liste.js',
   './forestral-liste.js',
+  './forestral-as.js',
+  './as2007-pdf.js',
+  './as2007-pdf-liste.js',
+  './as2007_machete.js',
+  './forestral-dbf.js',
+  './forestral-import.js',
+  './forestral-db.js',
+  './forestral-validare.js',
+  './forestral-culegere.js',
+  './birou.html',
+  './birou.css',
+  './birou.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'

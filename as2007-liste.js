@@ -748,6 +748,33 @@
     return out;
   };
   const totLP1 = (lp, uas) => (lp ? 'TOTAL LP1 ' + padR((NOM['3'][lp] || [''])[0], 66) + STR(uas.length, 7) : 'TOTAL LP1' + STR(uas.length, 15)) + ' UA' + STR(sumSpr(uas), 10, 2) + ' HA';
+  // L21.I pentru PDF: raportul AS2007 grupează pe benzi (factor / grad / LP1), deci fiecare grad are grupul lui (U1, U2 separat;
+  // verificat pe l21ips.pdf, ocolul 5004 UP 4). Tabelul .xls păstrează bucla AS2007 de mai jos.
+  function l21iPeGrad(c) {
+    const out = [['den', 'grad', 'lp1', 'uauri'], ['', '', '', c.ocol], ['', '', '', c.titlu]]; const toate = new Set(); const lp = (u) => T(u.lp1).toUpperCase();
+    const tot = (uas) => STR(uas.length, 3) + ' UA' + STR(sumSpr(uas), 10, 2) + ' HA';
+    F21A.forEach(([lit, gr, eticheta, nume]) => {
+      const subgr = gr.split('').map((g) => [g]);   // un grup pe fiecare grad de manifestare (U1, U2 separat; verificat pe L21.I din 5004)
+      const uf = []; let first = true;
+      subgr.forEach((gs) => {
+        const gradUA = new Map(); c.uas.forEach((u) => { const g = gs.find((x) => coduriDC(u).includes(lit + x)); if (g !== undefined) gradUA.set(u, g); });
+        const ug = [...gradUA.keys()]; if (!ug.length) return;
+        const cod = lit + gs.find((g) => ug.some((u) => gradUA.get(u) === g));
+        ug.forEach((u) => { if (!uf.includes(u)) uf.push(u); toate.add(u); });
+        let fg = true;
+        grupe(ug, lp).forEach(([k, uk]) => {
+          let i = 0;
+          gs.forEach((g) => { const ud = uk.filter((u) => gradUA.get(u) === g); if (!ud.length) return;
+            liniiUA(ud, 0).forEach((l) => { out.push([first ? eticheta : '', fg ? cod : '', i === 0 ? k : '', l]); first = false; fg = false; i++; }); });
+          out.push(['', '', k ? 'TOTAL LP1 ' + (NOM['3'][k] || [''])[0] : 'TOTAL LP1', tot(uk)]);
+        });
+        out.push(['', 'TOTAL ' + cod, '', tot(ug)]);
+      });
+      if (uf.length) out.push(['Total', eticheta, nume, tot(uf)]);
+    });
+    const t = [...toate]; out.push(['Total UP', '', '', tot(t)]);
+    return out;
+  }
   L['21i'] = (c) => {
     const out = [['den', 'grad', 'lp1', 'uauri'], ['', '', '', c.ocol], ['', '', '', c.titlu]]; const toate = new Set(); const lp = (u) => T(u.lp1).toUpperCase();
     const tot = (uas) => STR(uas.length, 3) + ' UA' + STR(sumSpr(uas), 10, 2) + ' HA';
@@ -772,6 +799,7 @@
       out.push(['Total', eticheta, nume, tot(uf)]);
     });
     const t = [...toate]; out.push(['Total UP', '', '', tot(t)]);
+    out.pdf = l21iPeGrad(c);   // rândurile pentru PDF (vezi mai sus); XLSX ignoră proprietatea
     return out;
   };
   // 21b: UA-uri pe tip de statiune si sol

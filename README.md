@@ -32,6 +32,25 @@ Aplicație mobilă PWA pentru completarea fișelor de descriere silvică în ter
 
 ---
 
+## 🖥️ Forestral Birou (PC)
+
+Pagina **`birou.html`** face în browser, pe calculator, munca de birou din AS2007 pe un ocol întreg. Se deschide din aceeași adresă (`…/birou.html`) sau din scurtătura „Forestral Birou” a aplicației instalate. Partea de telefon (`index.html`) rămâne neschimbată.
+
+- **Ocol** — ocol nou sau deschiderea unuia salvat; import `os<ocol>a.xls` + `os<ocol>s.xls` (fișele AS2007), `tot<ocol>.dbf` (structura: UP-uri, SUP-uri, suprafețe, ciclu), fișele salvate din Forestral pe telefon (.json) sau o copie a ocolului (.json). La reimport, UA-urile identice nu se dublează; cele diferite se arată una lângă alta și alegi care rămâne.
+- **Structură OS/UP/SUP** și **schemă eco-tipologică** (introdusă manual).
+- **Culegere** — tabelul UA-urilor UP-ului și fișa UA, din tastatură: Enter = câmpul următor, F2 = UA nouă, F3 = element nou, F9 = calcul AS2007 (câmpurile calculate goale se completează, cele care diferă de calcul se colorează galben), Ctrl+S = copie în fișier.
+- **Validare** — regulile din lista de erori AS2007 (lme2, 128 de coduri) și cheia PEX; clic pe eroare duce la câmp. Avertismentele (a) nu blochează.
+- **Stare UP** — „corect” sau „cu N erori”; listele se generează doar când UP-ul e corect, ca în AS2007.
+- **Prognoză (L30.5)** — posibilitatea adoptată pe SUP și deceniu. *Valorile se păstrează, dar lista 305 nu le folosește încă (regula din AS2007 e în verificare).*
+- **Liste** — cele 60 de liste, una sau toate, Excel și PDF. PDF-ul arată ca în AS2007 (macheta originală) la listele verificate: L011, L026, L030, L041, L042, L090, L101, L101.1, L102, L102.1, L130.1, L130.2, L140, L140.1, L160, L21.I și listele de UA-uri L21.1, L21.1.1, L21.3, L21.5, L21.6, L21.8, L21.9, L21.A, L21.B, L21.H; celelalte ies ca tabel, „proiect final” (margini alternante) sau „conferință”.
+- **Salvare** — automat în browser (IndexedDB); **copia în fișier (.json) e responsabilitatea ta**: browserul poate șterge datele. Export `os<ocol>a/s.xls` pentru AS2007 sau telefon.
+
+Validat pe ocolul 5004 (10 UP, 790 UA): niciuna dintre UA-urile marcate „corect” de AS2007 nu dă erori; 53 de liste ale UP 4 identice celulă cu celulă cu cele din AS2007.
+
+Teste: `npm install && npm test` (date reale în `test/date/`, neincluse în repo); verificarea din browser: `python3 test/tools/e2e_birou.py`.
+
+---
+
 ## 🚀 Instalare ca aplicație
 
 1. Deschide link-ul în **Safari (iPhone)** sau **Chrome (Android)**
@@ -53,6 +72,16 @@ as2007-forestral.js — legătura motorului cu fișa (calcul pe UA)
 as2007_data.json    — tabelele de calcul extrase din as2007.exe
 icon-192.png    — icoană 192×192
 icon-512.png    — icoană 512×512
+birou.html, birou.css, birou.js — Forestral Birou (PC)
+forestral-as.js       — partea comună: fișă → rânduri AS2007, catalogul listelor, PDF
+forestral-dbf.js      — citire DBF FoxPro, structura din tot<ocol>.dbf
+forestral-import.js   — import/export os<ocol>a/s.xls, fișe de pe telefon
+forestral-db.js       — ocolul: stocare IndexedDB, copie JSON, reunire la import
+forestral-validare.js — validarea lme2 și cheia PEX
+forestral-culegere.js — calculul unei UA la culegere (F9)
+as2007-pdf.js         — desenarea unui raport după macheta FoxPro (FRX) a AS2007
+as2007-pdf-liste.js   — adaptoarele listelor pentru machete (ce listă arată ca în AS2007)
+as2007_machete.json/.js — machetele celor 60 de liste, extrase din as2007.exe (test/tools/extrage-machete.py)
 ```
 
 ---
