@@ -272,7 +272,10 @@
       ['lx1', 'LX1'], ['lx2', 'LX2'], ['lp1', 'LP1'], ['lp2', 'LP2'], ['lp3', 'LP3'], ['dc1', 'DC1'], ['dc2', 'DC2'], ['dc3', 'DC3'], ['dc4', 'DC4'], ['cel1', 'Țel: specia 1'], ['cpr1', 'Țel: prop. 1'], ['cel', 'Țel: restul']]],
     ['Subarboret și semințiș', [['sba', 'SBA'], ['so', 'SO'], ['mr', 'MR'], ['ds', 'DS'], ['mel1', 'Semințiș: specia 1'], ['mpr1', 'Semințiș: prop. 1'], ['mel', 'Semințiș: restul'], ['vs', 'VS'], ['soc', 'SOC'], ['rs', 'RS']]]
   ];
-  const ELEM_COL = ['elm', 'mrg', 'prov', 'prp', 'spf', 'vrt', 'ams', 'elg', 'vit', 'tel', 'cal', 'pex1', 'pex2', 'pex3', 'dm', 'dmc', 'hm', 'hmc', 'm', 'hsi', 'cp', 'cpc', 'vol', 'crs', 'crsc', 'vexpr', 'vexra', 'vexcu', 'vexig', 'vextc'];
+  // ordinea din fișa de descriere tipărită; după ea, câmpurile calculate de AS2007 (gri)
+  const ELEM_FISA = ['elm', 'mrg', 'vrt', 'prp', 'dm', 'hm', 'm', 'cp', 'ams', 'elg', 'vit', 'tel', 'cal', 'vol', 'crs', 'pex1', 'pex2', 'pex3', 'prov'];
+  const ELEM_CALC = ['spf', 'hsi', 'dmc', 'hmc', 'cpc', 'crsc', 'vexpr', 'vexra', 'vexcu', 'vexig', 'vextc'];
+  const ELEM_COL = [...ELEM_FISA, ...ELEM_CALC];
   const TEXT = new Set(['ua2', 'sup', 'fct1', 'fct2', 'fct3', 'cnf', 'exp', 'sol', 'erz', 'crti', 'pol3', 'drm', 'lx1', 'lx2', 'lp1', 'lp2', 'lp3', 'dc1', 'dc2', 'dc3', 'dc4', 'sba', 'cel1', 'cel', 'mel1', 'mel', 'elm', 'prov']);
   // valoarea scrisă: text pentru câmpurile text (ua2 păstrează spațiul din față), număr pentru restul, gol = ''
   const FIX = new Set(['ua2', 'cel', 'mel']);   // câmpuri cu lățime fixă AS2007: spațiile din față contează
@@ -311,7 +314,7 @@
     box.innerHTML = `<div class="card"><div class="rand"><h2 style="margin:0">UA ${esc(a.ua1)}${esc(S(a.ua2).trim())}</h2>
         <button id="c-calc" title="F9">Calculează (F9)</button><button id="c-el" title="F3">Element nou (F3)</button><button id="c-del">Șterge UA</button></div>
       ${GRUPE.map(([t, c]) => `<h3>${t}</h3><div class="fisa">${c.map(([k, l]) => `<label${errCamp.has(k) ? ' class="err"' : ''}>${l}<input data-a="${k}" value="${esc(a[k])}"></label>`).join('')}</div>`).join('')}
-      <h3>Elemente de arboret</h3><div class="grila"><table class="t" id="c-els"><tr>${ELEM_COL.map((k) => `<th>${k.toUpperCase()}</th>`).join('')}<th></th></tr>
+      <h3>Elemente de arboret</h3><div class="grila"><table class="t" id="c-els"><tr>${ELEM_COL.map((k) => `<th${ELEM_CALC.includes(k) ? ' class="calc" title="calculat de AS2007"' : ''}>${k.toUpperCase()}</th>`).join('')}<th></th></tr>
       ${els.map((e, i) => `<tr data-i="${i}">${ELEM_COL.map((k) => { const d = st.dif[i + '|' + k]; return `<td${d !== undefined ? ` class="dif" title="calculat: ${d}"` : ''}><input data-e="${k}" value="${esc(e[k])}" size="${['prov'].includes(k) ? 6 : 3}"></td>`; }).join('')}<td><button class="mic" data-x="${i}">×</button></td></tr>`).join('')}
       </table></div><p class="nota" style="margin-top:6px">Câmpurile calculate goale (CPC, HMC, DMC, VOL la INV=1, CRSC, VEX…) se completează cu F9; celulele galbene diferă de calcul (valoarea calculată e în dreptul mouse-ului).</p></div>`;
     $$('[data-a]', box).forEach((inp) => { inp.onchange = () => {

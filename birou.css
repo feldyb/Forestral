@@ -53,3 +53,4 @@ table.t td.err{background:var(--rd)!important}
 .toast.on{opacity:.95}
 .gol{color:#999;padding:30px;text-align:center}
 .liste td:first-child{max-width:620px;white-space:normal}
+table.t th.calc{background:#f4f4f4;color:#888;font-weight:normal;font-style:italic}
