@@ -59,6 +59,7 @@ for s in inceputuri():
         if t == 8 and o['PICTURE'].strip(): e['pic'] = o['PICTURE'].strip().strip('"')
         if t in (6, 7): e['p'] = int(o['PENSIZE'])
         if o.get('SUPEXPR', '').strip(): e['pw'] = o['SUPEXPR'].strip()          # tipărește dacă
+        if t == 8 and o.get('NOREPEAT'): e['rb'] = 1                              # „Remove line if blank”
         if o.get('SUPVALCHNG'): e['sv'] = 1                                       # nu repeta valoarea
         if o.get('SUPVALCHNG') and o.get('SUPGROUP'): e['sg'] = int(o['SUPGROUP'])   # ...dar tipărește la schimbarea grupului sg
         lista.append(e)

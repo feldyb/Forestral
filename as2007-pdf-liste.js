@@ -266,10 +266,75 @@
     return general(t, p, mac, { fila: () => file[i++] });
   }
 
+  // ---------- L041: categoriile de folosință; un rând de tabel = denumire (den1), continuare (den2) sau UA-uri (ua1..ua15) ----------
+  function folosinta(t, p) {
+    const c = cap(t), rows = fărăTitluri(t, p), out = [];
+    const nr = (r, n) => r[c.indexOf(n)];
+    rows.forEach((r) => {
+      const d = S(r[0]);
+      if (/^\s*TOTAL\s*:/.test(d)) { out.push({ banda: 8, v: { w1: nr(r, 'grf1'), w2: nr(r, 'grf2'), w3: nr(r, 'total') } }); return; }
+      if (!d.trim()) return;
+      const v = { spr1: nr(r, 'grf1'), spr2: nr(r, 'grf2'), sprtot: nr(r, 'total'), den1: '', den2: '' };
+      if (/^\s{10}/.test(d) && /^\s{12,}\d/.test(d)) { (d.match(UA_RE) || []).forEach((u, i) => { v['ua' + (i + 1)] = u; }); }
+      else if (/^\s{10}/.test(d)) v.den2 = d.replace(/^\s{5}/, '');
+      else v.den1 = d.replace(/^ /, '');
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
+  // ---------- L042: UA-urile pe grupă funcțională / FCT1 / FCT, cu totalurile „Total FCT/FCT1/GF/UP” ----------
+  const UA_RE = /\d+[A-Z]?(?: [A-Z]\b)?/g;
+  function functionale(t, p) {
+    const rows = fărăTitluri(t, p), out = []; let g = null;
+    rows.forEach((r) => {
+      const gf = r[0], f1 = S(r[1]).trim(), f = S(r[2]).trim(), u = S(r[3]);
+      const tot = u.match(/Total\s+(FCT1|FCT|GF|UP):\s*\S*\s+(\d+)\s+UA\s+([\d.]+)\s+Ha/i);
+      if (tot) {
+        const v = Object.assign({}, g, { nr: +tot[2], spr: tot[3] }), k = tot[1].toUpperCase();
+        if (k === 'UP') out.push({ banda: 8, v }); else out.push({ banda: 5, grup: { FCT: 0, FCT1: 1, GF: 2 }[k], v });
+        return;
+      }
+      if (f || !g) {
+        const n = { gf: +gf || 0, fct1: f1, fct: f };
+        const de = !g || n.gf !== g.gf ? 0 : n.fct1 !== g.fct1 ? 1 : 2;
+        for (let i = de; i < 3; i++) out.push({ banda: 3, grup: i, v: n });
+        g = n;
+      }
+      const v = Object.assign({}, g);
+      (u.match(UA_RE) || []).forEach((x, i) => { v['ua' + (i + 1)] = x; });
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
+  // ---------- L21.I: UA-urile pe factor destabilizator (rind) / grad / LP1, cu totalurile pe fiecare nivel ----------
+  function factori(t, p) {
+    const rows = fărăTitluri(t, p), out = [];
+    const tot = (s) => { const m = S(s).match(/(\d+)\s+UA\s+([\d.]+)\s+HA/i); return m ? { nr: +m[1], spr: m[2] } : { nr: 0, spr: '' }; };
+    const den1 = {}; rows.forEach((r) => { if (/^total$/i.test(S(r[0]).trim())) den1[S(r[1]).trim()] = S(r[2]).trim(); });
+    let g = null;
+    const antet = (n) => { const de = !g || n.den2 !== g.den2 ? 0 : n.grad !== g.grad ? 1 : 2; for (let i = de; i < 3; i++) out.push({ banda: 3, grup: i, v: n }); g = n; };
+    rows.forEach((r) => {
+      const a = S(r[0]).trim(), b = S(r[1]).trim(), c = S(r[2]).trim(), u = S(r[3]);
+      if (/^total up$/i.test(a)) { const x = tot(u); out.push({ banda: 8, v: Object.assign({}, g, { wnrup: x.nr, wsprtot: x.spr }) }); return; }
+      if (/^total$/i.test(a)) { out.push({ banda: 5, grup: 2, v: Object.assign({}, g, { den2: b, den1: c }, tot(u)) }); return; }
+      if (/^total /i.test(b)) { out.push({ banda: 5, grup: 1, v: Object.assign({}, g, tot(u)) }); return; }
+      const mt = c.match(/^total lp1\s*(.*)$/i);
+      if (mt) { out.push({ banda: 5, grup: 0, v: Object.assign({}, g, { 'denlp1()': mt[1] }, tot(u)) }); return; }
+      if (a) antet({ den2: a, den1: den1[a] || '', grad: b, lp1: c });
+      else if (b) antet(Object.assign({}, g, { grad: b, lp1: c }));
+      else if (c) antet(Object.assign({}, g, { lp1: c }));
+      const v = Object.assign({}, g); (u.match(UA_RE) || []).forEach((x, i) => { v['ua' + (i + 1)] = x; });
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
   const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
   const ADAPTOARE = {
     '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie, '102': clase, '1021': elementeClase, '140': conservare,
-    '011': sinteza, '026': structura,
+    '011': sinteza, '026': structura, '041': folosinta, '042': functionale, '21i': factori,
     '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
     '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
   };

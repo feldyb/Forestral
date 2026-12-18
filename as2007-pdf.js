@@ -154,28 +154,46 @@
       else doc.text(s.replace(/\s+$/, ''), x, ty);
     };
     let pag = 0, y = 0; let repetat = new Map();
-    const deseneaza = (b, vars) => {
+    const valoare = (o, v) => {
+      const k = o.e.toLowerCase();                                   // adaptorul poate da direct valoarea unei expresii
+      let val = o.t === 8 && Object.prototype.hasOwnProperty.call(v, k) ? v[k] : evalueaza(o.e, v);
+      if (o.t === 8 && typeof val === 'number' && val === 0) val = '';   // AS2007 lasă goale câmpurile zero
+      return o.t === 5 ? str(val).replace(/\r/g, '') : format(val, o.pic);
+    };
+    const ascuns = (o, v) => (v.__ascunde && v.__ascunde.includes(o.e)) || (o.pw && !evalueaza(o.pw, v));
+    // „Remove line if blank”: un rând al benzii în care toate obiectele sunt câmpuri goale (marcate rb) dispare, cele de sub el urcă
+    const asezare = (b, v) => {
+      const ob = pe.get(b), rand = []; let r = null;
+      [...ob].sort((p, q) => p.v - q.v).forEach((o) => { if (!r || o.v - r.v0 >= 500) { r = { v0: o.v, ob: [] }; rand.push(r); } r.ob.push(o); });
+      const mut = new Map(); let sc = 0;
+      rand.forEach((rd, i) => {
+        const gol = rd.ob.every((o) => ascuns(o, v) || (o.t === 8 && o.rb && !valoare(o, v).trim()));   // netipărit (print when) sau câmp gol
+        if (gol) sc += (i + 1 < rand.length ? rand[i + 1].v0 : b.y0 + b.ht) - rd.v0;
+        else rd.ob.forEach((o) => mut.set(o, sc));
+      });
+      return { mut, ht: Math.max(0, b.ht - sc) };
+    };
+    const deseneaza = (b, vars, as) => {
       const v = Object.assign({}, glob, vars || {}, { _pageno: pag });
+      as = as || asezare(b, v);
       pe.get(b).forEach((o) => {
         if (v.__ascunde && v.__ascunde.includes(o.e)) return;           // obiect pe care AS2007 nu îl tipărește (stabilit pe listă)
         if (o.pw && !evalueaza(o.pw, v)) { if (o.sv) repetat.set(o, null); return; }   // netipărit: următoarea valoare nu mai e „repetată”
-        const X0 = o.h / U * IN, yy = (y + o.v - b.y0) / U * IN, w = o.w / U * IN, h = o.ht / U * IN; const x = X0;
+        if (!as.mut.has(o)) return;                                    // pe un rând eliminat
+        const X0 = o.h / U * IN, yy = (y + o.v - as.mut.get(o) - b.y0) / U * IN, w = o.w / U * IN, h = o.ht / U * IN; const x = X0;
         if (o.t === 6 || o.t === 7) {
           doc.setLineWidth(o.p >= 2 ? 1.1 : o.p === 1 ? 0.6 : 0.3);
           if (o.t === 7) doc.rect(x, yy, w, h); else if (w >= h) doc.line(x, yy + h / 2, x + w, yy + h / 2); else doc.line(x + w / 2, yy, x + w / 2, yy + h);
           return;
         }
-        const k = o.e.toLowerCase();                                   // adaptorul poate da direct valoarea unei expresii
-        let val = o.t === 8 && Object.prototype.hasOwnProperty.call(v, k) ? v[k] : evalueaza(o.e, v);
-        if (o.t === 8 && typeof val === 'number' && val === 0) val = '';   // AS2007 lasă goale câmpurile zero
-        const s = o.t === 5 ? str(val).replace(/\r/g, '') : format(val, o.pic);
+        const s = valoare(o, v);
         if (o.sv && o.t === 8) { const ant = repetat.get(o); repetat.set(o, s); if (ant === s && s !== '') return; }   // „nu repeta valoarea”: față de înregistrarea anterioară, inclusiv goală
         if (s === '' || !s.trim()) return;
         doc.setFont('times', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 8);
         if (o.t === 8 && !(v.__netaiat && v.__netaiat.includes(o.e))) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2) c = c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
         scrie(o, s, x, yy, w);
       });
-      y += b.ht;
+      y += as.ht;
     };
     const subsolB = B(7), antet = B(1);
     const subsol = subsolB;
@@ -192,7 +210,8 @@
       if ((r.paginaNoua || (b && b.c === 3 && b.pb)) && y > (antet ? antet.ht : 0)) pagina(r.v);   // grup „pe pagină nouă”
       if (!b) return;
       if (r.banda === 3) repetat.forEach((_, o) => { if (o.sg && o.sg - 6 >= (r.grup || 0)) repetat.delete(o); });   // SUPGROUP: la schimbarea grupului valoarea se tipărește din nou
-      if (y + b.ht > limita - (subsol ? subsol.ht : 0)) pagina(r.v);
+      const as = asezare(b, Object.assign({}, glob, r.v));
+      if (y + as.ht > limita - (subsol ? subsol.ht : 0)) pagina(r.v);
       deseneaza(b, r.v); ultim = r.v;
     });
     const sumar = B(8); if (sumar && sumar.ht && !inregistrari.some((r) => r.banda === 8)) { if (y + sumar.ht > limita) pagina(ultim); deseneaza(sumar, ultim); }

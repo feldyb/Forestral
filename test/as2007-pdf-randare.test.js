@@ -24,3 +24,13 @@ test('grupul cu „pagină nouă” (PAGEBREAK) începe o pagină nouă', () => 
   P.randeaza(d, m, [{ banda: 3, grup: 0, v: {} }, { banda: 4, v: { x: 'a' } }, { banda: 3, grup: 0, v: {} }, { banda: 4, v: { x: 'b' } }], {});
   assert.equal(pagini, 2); assert.deepEqual(d.t, ['a', 'b']);
 });
+test('„Remove line if blank”: rândul cu toate câmpurile goale dispare, cele de sub el urcă', () => {
+  const d = docFals(); const ys = []; d.text = (s, x, y) => { d.t.push(s); ys.push(Math.round(y)); };
+  const m = { ob: [{ t: 9, c: 4, e: '', ht: 5000 },
+    { t: 8, v: 0, h: 1000, w: 5000, ht: 1500, e: 'a', rb: 1 }, { t: 8, v: 1700, h: 1000, w: 5000, ht: 1500, e: 'b', rb: 1 }, { t: 8, v: 3400, h: 1000, w: 5000, ht: 1500, e: 'c', rb: 1 }] };
+  P.randeaza(d, m, [{ banda: 4, v: { a: 'x', b: '', c: 'z' } }, { banda: 4, v: { a: 'y', b: 'q', c: '' } }], {});
+  assert.deepEqual(d.t, ['x', 'z', 'y', 'q']);
+  const pas = 1700 / 10000 * 72;
+  assert.ok(Math.abs((ys[1] - ys[0]) - pas) < 1.5, 'z urcă în locul lui b');
+  assert.ok(Math.abs((ys[2] - ys[0]) - 2 * pas) < 1.5, 'banda se scurtează cu rândul eliminat');
+});

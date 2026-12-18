@@ -752,8 +752,7 @@
     const out = [['den', 'grad', 'lp1', 'uauri'], ['', '', '', c.ocol], ['', '', '', c.titlu]]; const toate = new Set(); const lp = (u) => T(u.lp1).toUpperCase();
     const tot = (uas) => STR(uas.length, 3) + ' UA' + STR(sumSpr(uas), 10, 2) + ' HA';
     F21A.forEach(([lit, gr, eticheta, nume]) => {
-      const pePas = lit === 'R' || lit === 'T';    // roca si tulpinile: subgrupe pe fiecare grad; restul: un singur grup pe factor
-      const subgr = pePas ? gr.split('').map((g) => [g]) : [gr.split('')];
+      const subgr = gr.split('').map((g) => [g]);   // un grup pe fiecare grad de manifestare (U1, U2 separat; verificat pe L21.I din 5004)
       const uf = []; let first = true;
       subgr.forEach((gs) => {
         const gradUA = new Map(); c.uas.forEach((u) => { const g = gs.find((x) => coduriDC(u).includes(lit + x)); if (g !== undefined) gradUA.set(u, g); });
