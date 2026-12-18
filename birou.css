@@ -40,8 +40,8 @@ table.t input{width:100%;min-width:44px;border:0;border-radius:0;padding:2px 3px
 table.t td.dif{background:var(--y)!important}
 table.t td.err{background:var(--rd)!important}
 .grila{overflow:auto;max-height:42vh;border:1px solid var(--b);border-radius:6px}
-.fisa{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px 8px}
-.fisa label{display:flex;flex-direction:column;font-size:11px;color:var(--g)}
+.fisa{display:grid;grid-template-columns:repeat(var(--n,8),minmax(0,1fr));gap:6px 6px}   /* un rând al fișei tipărite pe o linie */
+.fisa label{display:flex;flex-direction:column;justify-content:flex-end;font-size:11px;color:var(--g);min-width:0}
 .fisa label input{margin-top:2px;width:100%}
 .fisa label.err input{background:var(--rd);border-color:var(--r)}
 .erori{max-height:60vh;overflow:auto}

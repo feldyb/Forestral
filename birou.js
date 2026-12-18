@@ -265,12 +265,14 @@
   const ecoUP = () => (st.ocol ? st.ocol.eco.filter((r) => N(r.up) === st.up).map((r) => r.rand) : []);
 
   // ================= ECRAN: CULEGERE =================
+  // rândurile fișei de descriere tipărite, în ordinea de pe hârtie; [câmp, etichetă, lățime în coloane]
   const GRUPE = [
-    ['Identificare', [['ua1', 'UA nr.'], ['ua2', 'UA lit.'], ['sup', 'SUP'], ['ff', 'F (fond funciar)'], ['spr', 'SPR (ha)'], ['fls', 'FLS'], ['gf', 'GF'], ['fct1', 'FCT1'], ['fct2', 'FCT2'], ['fct3', 'FCT3'], ['dec1', 'DEC1'], ['dec2', 'DEC2'], ['dec3', 'DEC3']]],
-    ['Relief și sol', [['alt1', 'ALT min'], ['alt2', 'ALT max'], ['rlf', 'RLF'], ['cnf', 'CNF'], ['exp', 'EXP'], ['inc', 'INC'], ['sol', 'SOL'], ['erz', 'ERZ'], ['flr', 'FLR'], ['ts', 'TS'], ['tp', 'TP'], ['crti', 'CRT'], ['pol1', 'POL1'], ['pol2', 'POL2'], ['pol3', 'POL3'], ['lit', 'LIT']]],
-    ['Arboret și lucrări', [['drm', 'DRM'], ['dst', 'DST'], ['inv', 'INV'], ['str', 'STR'], ['cns', 'CNS'], ['clp', 'CLP'], ['ta', 'TA'], ['reg', 'REG'], ['te', 'TE'], ['ex', 'EX'], ['urg', 'URG'], ['prm', 'PRM'], ['nin', 'NIN'], ['nid', 'NID'],
-      ['lx1', 'LX1'], ['lx2', 'LX2'], ['lp1', 'LP1'], ['lp2', 'LP2'], ['lp3', 'LP3'], ['dc1', 'DC1'], ['dc2', 'DC2'], ['dc3', 'DC3'], ['dc4', 'DC4'], ['cel1', 'Țel: specia 1'], ['cpr1', 'Țel: prop. 1'], ['cel', 'Țel: restul']]],
-    ['Subarboret și semințiș', [['sba', 'SBA'], ['so', 'SO'], ['mr', 'MR'], ['ds', 'DS'], ['mel1', 'Semințiș: specia 1'], ['mpr1', 'Semințiș: prop. 1'], ['mel', 'Semințiș: restul'], ['vs', 'VS'], ['soc', 'SOC'], ['rs', 'RS']]]
+    ['UA, suprafață, categorie funcțională', [['ua1', 'U.A.'], ['ua2', 'lit.'], ['dec1', '% supr 1'], ['dec2', '% supr 2'], ['dec3', '% supr 3'], ['sup', 'SUP'], ['ff', 'Fond funciar (F)'], ['spr', 'Suprafața (SPR)'], ['fls', 'FLS'], ['gf', 'GF'], ['fct1', 'FCT 1'], ['fct2', 'FCT 2'], ['fct3', 'FCT 3']]],
+    ['Relief, altitudine, sol, stațiune', [['rlf', 'Relief (RLF)'], ['cnf', 'CNF'], ['exp', 'EXP'], ['inc', 'INC'], ['alt1', 'Alt. min (medie)'], ['alt2', 'Alt. max'], ['sol', 'SOL'], ['erz', 'ERZ'], ['flr', 'FLR'], ['ts', 'Tip stațiune (TS)'], ['inv', 'INV']]],
+    ['Tip pădure, poluare, drum, arboret', [['tp', 'Tip pădure (TP)'], ['crti', 'CRT'], ['pol1', 'POL 1'], ['pol2', 'POL 2'], ['pol3', 'POL 3'], ['lit', 'LIT'], ['drm', 'Drum (DRM)'], ['dst', 'Distanța (DST)'], ['str', 'STR'], ['cns', 'CNS'], ['clp', 'CLP'], ['ta', 'Vârsta act. (TA)'], ['reg', 'REG']]],
+    ['Vârsta exploatabilității, lucrări, date complementare', [['te', 'Vârsta exp. (TE)'], ['ex', 'EX'], ['urg', 'Urgența (URG)'], ['prm', 'PRM'], ['nin', 'NIN'], ['nid', 'NID'], ['lx1', 'Lucr. exec. 1'], ['lx2', 'Lucr. exec. 2'], ['lp1', 'Lucr. prop. 1'], ['lp2', 'Lucr. prop. 2'], ['lp3', 'Lucr. prop. 3'], ['dc1', 'Date compl. 1'], ['dc2', 'DC 2'], ['dc3', 'DC 3'], ['dc4', 'DC 4']]],
+    ['Compoziția-țel, subarboret', [['cel1', 'Sp 1'], ['cpr1', 'Prop.'], ['cel', 'Sp 2…6 cu prop.', 4], ['sba', 'Subarboret (SBA)', 2], ['so', 'SO'], ['mr', 'MR'], ['ds', 'DS']]],
+    ['Semințiș utilizabil', [['vs', 'VS'], ['mel1', 'Sp 1'], ['mpr1', 'Prop.'], ['mel', 'Sp 2…6 cu prop.', 4], ['soc', 'SOC'], ['rs', 'RS']]]
   ];
   // ordinea din fișa de descriere tipărită; după ea, câmpurile calculate de AS2007 (gri)
   const ELEM_FISA = ['elm', 'mrg', 'vrt', 'prp', 'dm', 'hm', 'm', 'cp', 'ams', 'elg', 'vit', 'tel', 'cal', 'vol', 'crs', 'pex1', 'pex2', 'pex3', 'prov'];
@@ -313,7 +315,7 @@
     const els = elementeUA(a);
     box.innerHTML = `<div class="card"><div class="rand"><h2 style="margin:0">UA ${esc(a.ua1)}${esc(S(a.ua2).trim())}</h2>
         <button id="c-calc" title="F9">Calculează (F9)</button><button id="c-el" title="F3">Element nou (F3)</button><button id="c-del">Șterge UA</button></div>
-      ${GRUPE.map(([t, c]) => `<h3>${t}</h3><div class="fisa">${c.map(([k, l]) => `<label${errCamp.has(k) ? ' class="err"' : ''}>${l}<input data-a="${k}" value="${esc(a[k])}"></label>`).join('')}</div>`).join('')}
+      ${GRUPE.map(([t, c]) => `<h3>${t}</h3><div class="fisa" style="--n:${c.reduce((s, x) => s + (x[2] || 1), 0)}">${c.map(([k, l, w]) => `<label${errCamp.has(k) ? ' class="err"' : ''}${w ? ` style="grid-column:span ${w}"` : ''} title="${k.toUpperCase()}">${l}<input data-a="${k}" value="${esc(a[k])}"></label>`).join('')}</div>`).join('')}
       <h3>Elemente de arboret</h3><div class="grila"><table class="t" id="c-els"><tr>${ELEM_COL.map((k) => `<th${ELEM_CALC.includes(k) ? ' class="calc" title="calculat de AS2007"' : ''}>${k.toUpperCase()}</th>`).join('')}<th></th></tr>
       ${els.map((e, i) => `<tr data-i="${i}">${ELEM_COL.map((k) => { const d = st.dif[i + '|' + k]; return `<td${d !== undefined ? ` class="dif" title="calculat: ${d}"` : ''}><input data-e="${k}" value="${esc(e[k])}" size="${['prov'].includes(k) ? 6 : 3}"></td>`; }).join('')}<td><button class="mic" data-x="${i}">×</button></td></tr>`).join('')}
       </table></div><p class="nota" style="margin-top:6px">Câmpurile calculate goale (CPC, HMC, DMC, VOL la INV=1, CRSC, VEX…) se completează cu F9; celulele galbene diferă de calcul (valoarea calculată e în dreptul mouse-ului).</p></div>`;
