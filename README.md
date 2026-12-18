@@ -42,7 +42,7 @@ Pagina **`birou.html`** face în browser, pe calculator, munca de birou din AS20
 - **Validare** — regulile din lista de erori AS2007 (lme2, 128 de coduri) și cheia PEX; clic pe eroare duce la câmp. Avertismentele (a) nu blochează.
 - **Stare UP** — „corect” sau „cu N erori”; listele se generează doar când UP-ul e corect, ca în AS2007.
 - **Prognoză (L30.5)** — posibilitatea adoptată pe SUP și deceniu. *Valorile se păstrează, dar lista 305 nu le folosește încă (regula din AS2007 e în verificare).*
-- **Liste** — cele 60 de liste, una sau toate, Excel și PDF, „proiect final” (margini alternante) sau „conferință”.
+- **Liste** — cele 60 de liste, una sau toate, Excel și PDF. PDF-ul arată ca în AS2007 (macheta originală) la listele verificate: L011, L026, L030, L041, L042, L090, L101, L101.1, L102, L102.1, L130.1, L130.2, L140, L140.1, L160, L21.I și listele de UA-uri L21.1, L21.1.1, L21.3, L21.5, L21.6, L21.8, L21.9, L21.A, L21.B, L21.H; celelalte ies ca tabel, „proiect final” (margini alternante) sau „conferință”.
 - **Salvare** — automat în browser (IndexedDB); **copia în fișier (.json) e responsabilitatea ta**: browserul poate șterge datele. Export `os<ocol>a/s.xls` pentru AS2007 sau telefon.
 
 Validat pe ocolul 5004 (10 UP, 790 UA): niciuna dintre UA-urile marcate „corect” de AS2007 nu dă erori; 53 de liste ale UP 4 identice celulă cu celulă cu cele din AS2007.
@@ -79,6 +79,9 @@ forestral-import.js   — import/export os<ocol>a/s.xls, fișe de pe telefon
 forestral-db.js       — ocolul: stocare IndexedDB, copie JSON, reunire la import
 forestral-validare.js — validarea lme2 și cheia PEX
 forestral-culegere.js — calculul unei UA la culegere (F9)
+as2007-pdf.js         — desenarea unui raport după macheta FoxPro (FRX) a AS2007
+as2007-pdf-liste.js   — adaptoarele listelor pentru machete (ce listă arată ca în AS2007)
+as2007_machete.json/.js — machetele celor 60 de liste, extrase din as2007.exe (test/tools/extrage-machete.py)
 ```
 
 ---

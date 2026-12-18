@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forestral-v8';
+const CACHE_NAME = 'forestral-v9';
 const ASSETS = [
   './index.html',
   './manifest.json',
@@ -11,6 +11,9 @@ const ASSETS = [
   './as2007-liste.js',
   './forestral-liste.js',
   './forestral-as.js',
+  './as2007-pdf.js',
+  './as2007-pdf-liste.js',
+  './as2007_machete.js',
   './forestral-dbf.js',
   './forestral-import.js',
   './forestral-db.js',

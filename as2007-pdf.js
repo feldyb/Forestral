@@ -111,7 +111,7 @@
   }
 
   // ---------- desenare ----------
-  const U = 10000, IN = 72, BARA = 2083;
+  const U = 10000, BARA = 2083;
   function benzi(mac) {
     let y = 0; const g = { 3: 0, 5: 0 };
     return mac.ob.filter((o) => o.t === 9).map((b) => {
@@ -143,12 +143,13 @@
     opt = opt || {};
     const { bz, pe } = obiecte(mac);
     const glob = opt.glob || {};
+    const K = doc.internal.scaleFactor || 1, IN = 72 / K;            // documentul poate fi în pt sau mm: IN = unități de document pe inch
     const H = doc.internal.pageSize.getHeight() / IN * U;            // în unități FRX
-    // sfârșitul zonei tipăribile, măsurat pe PDF-urile AS2007 (ocolul 5004): ~77 pt jos la paginile culcate, ~47 pt la cele în picioare
-    const limita = H - (doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight() ? +(globalThis.__JOS_L || 1) : +(globalThis.__JOS_P || 1)) / IN * U;
+    // sfârșitul zonei tipăribile: ~1 pt de la marginea foii, minus subsolul de pagină (calibrat pe PDF-urile AS2007 ale ocolului 5004)
+    const limita = H - (doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight() ? +(globalThis.__JOS_L || 1) : +(globalThis.__JOS_P || 1)) / 72 * U;
     const B = (c, idx) => bz.find((b) => b.c === c && (idx === undefined || b.idx === idx));
     const scrie = (o, s, x, yy, w) => {
-      const ty = yy + (o.s || 8) * 0.95;
+      const ty = yy + (o.s || 8) * 0.95 / K;
       if (o.o === 1) doc.text(s.replace(/\s+$/, ''), x + w, ty, { align: 'right' });
       else if (o.o === 2) doc.text(s.trim(), x + w / 2, ty, { align: 'center' });
       else doc.text(s.replace(/\s+$/, ''), x, ty);
@@ -183,7 +184,7 @@
         if (!as.mut.has(o)) return;                                    // pe un rând eliminat
         const X0 = o.h / U * IN, yy = (y + o.v - as.mut.get(o) - b.y0) / U * IN, w = o.w / U * IN, h = o.ht / U * IN; const x = X0;
         if (o.t === 6 || o.t === 7) {
-          doc.setLineWidth(o.p >= 2 ? 1.1 : o.p === 1 ? 0.6 : 0.3);
+          doc.setLineWidth((o.p >= 2 ? 1.1 : o.p === 1 ? 0.6 : 0.3) / K);
           if (o.t === 7) doc.rect(x, yy, w, h); else if (w >= h) doc.line(x, yy + h / 2, x + w, yy + h / 2); else doc.line(x + w / 2, yy, x + w / 2, yy + h);
           return;
         }
@@ -191,7 +192,7 @@
         if (o.sv && o.t === 8) { const ant = repetat.get(o); repetat.set(o, s); if (ant === s && s !== '') return; }   // „nu repeta valoarea”: față de înregistrarea anterioară, inclusiv goală
         if (s === '' || !s.trim()) return;
         doc.setFont('times', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 8);
-        if (o.t === 8 && !(v.__netaiat && v.__netaiat.includes(o.e))) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2) c = c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
+        if (o.t === 8 && !(v.__netaiat && v.__netaiat.includes(o.e))) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2 / K) c = c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
         scrie(o, s, x, yy, w);
       });
       y += as.ht;

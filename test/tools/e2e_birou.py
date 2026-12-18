@@ -69,6 +69,14 @@ try:
         pg.select_option('#l-mod', 'final')
         with pg.expect_download() as dl: pg.click('#l-pdf')
         dl.value.save_as(OUT + '/liste_500404.pdf'); ok('toate listele PDF descărcate', os.path.getsize(OUT + '/liste_500404.pdf') > 10000)
+        txt = subprocess.run(['pdftotext', '-layout', OUT + '/liste_500404.pdf', '-'], capture_output=True, text=True).stdout
+        ok('PDF-ul tuturor listelor folosește machetele AS2007 (L011, L21.I)', '(L011) DESCRIERE PARCELARA (SINTEZA)' in txt and '(L21.I)' in txt)
+        with pg.expect_download() as dl: pg.click('[data-p="011"]')
+        dl.value.save_as(OUT + '/l011.pdf')
+        t11 = subprocess.run(['pdftotext', '-layout', OUT + '/l011.pdf', '-'], capture_output=True, text=True).stdout
+        o11 = subprocess.run(['pdftotext', '-layout', D + '/l011s.pdf', '-'], capture_output=True, text=True).stdout
+        cuv = lambda s: sorted(s.replace(':', ' ').split())
+        ok('L011 din Birou are aceleași cuvinte ca originalul AS2007', cuv(t11) == cuv(o11), len(cuv(t11)))
         # prognoza
         pg.click('#meniu a[data-s=prognoza]'); pg.fill('[data-s="A"][data-i="0"]', '1500'); pg.press('[data-s="A"][data-i="0"]', 'Tab'); pg.wait_for_timeout(200)
         ok('prognoza salvată în ocol', pg.evaluate("() => Birou.ocol.prognoza[4].A") == [1500, 0, 0, 0]); pg.screenshot(path=OUT + '/7-prognoza.png')

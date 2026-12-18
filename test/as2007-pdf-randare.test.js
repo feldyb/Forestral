@@ -34,3 +34,11 @@ test('„Remove line if blank”: rândul cu toate câmpurile goale dispare, cel
   assert.ok(Math.abs((ys[1] - ys[0]) - pas) < 1.5, 'z urcă în locul lui b');
   assert.ok(Math.abs((ys[2] - ys[0]) - 2 * pas) < 1.5, 'banda se scurtează cu rândul eliminat');
 });
+test('documentul în mm: pozițiile și lățimile se convertesc din pt', () => {
+  const k = 72 / 25.4;   // pt pe mm
+  const d = docFals(); d.internal.scaleFactor = k; d.internal.pageSize = { getHeight: () => 297, getWidth: () => 210 };
+  const xs = []; d.text = (s, x) => { d.t.push(s); xs.push(x); };
+  const m = { ob: [{ t: 9, c: 4, e: '', ht: 1667 }, { t: 8, v: 0, h: 10000, w: 5000, ht: 1500, e: 'x' }] };
+  P.randeaza(d, m, [{ banda: 4, v: { x: 'a' } }], {});
+  assert.deepEqual(d.t, ['a']); assert.ok(Math.abs(xs[0] - 25.4) < 0.01, 'x = 1 inch = 25.4 mm, nu ' + xs[0]);
+});

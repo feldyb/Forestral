@@ -442,8 +442,15 @@
     } else {
       if (!(window.jspdf && window.jspdf.jsPDF)) { toast('Biblioteca PDF nu s-a încărcat (prima deschidere necesită internet)'); return; }
       const mod = $('#l-mod').value; let doc = null;
+      const PL = window.AS2007PDFListe; let M = null;
+      if (PL) { try { M = await PL.incarcaMachete(); } catch (e) { console.warn('Machetele AS2007 nu s-au încărcat, listele ies ca tabel simplu', e); } }
       coduri.forEach((c) => {
         const t = tab(c); if (!t || (!cod && t.length <= 3)) return;
+        if (M && PL.areAS(c)) {            // lista arată ca în AS2007 (macheta originală)
+          if (!doc) { doc = new window.jspdf.jsPDF({ orientation: PL.orientare(c, M), unit: 'mm', format: 'a4' }); PL.adauga(doc, c, t, p, M, false); }
+          else PL.adauga(doc, c, t, p, M, true);
+          return;
+        }
         if (!doc) { doc = new window.jspdf.jsPDF({ orientation: t[0].length > 9 ? 'l' : 'p', unit: 'mm', format: 'a4' }); ForestralAS.pdfLista(doc, c, titlu(c), t, p, true, mod); }
         else ForestralAS.pdfLista(doc, c, titlu(c), t, p, false, mod);
       });

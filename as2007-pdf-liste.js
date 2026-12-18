@@ -331,9 +331,61 @@
     return out;
   }
 
+  // ---------- listele de UA-uri (L21.x): grupuri după coloanele de etichete sau după rândurile-titlu, UA-urile câte 15 pe rând ----------
+  // cfg.col: {index coloană: [nivel, câmp]}; cfg.antet(text) -> {nivel, v} pentru rândurile-titlu din coloana UA;
+  // cfg.tot(text, g, k) -> variabile în plus pentru subsolul k (0 = cel mai interior)
+  const RAND_UA = /^\s*(\d+[A-Z]?(?: [A-Z](?![A-Za-z]))?\s*)+$/;
+  function listaUA(t, p, mac, cfg) {
+    const rows = fărăTitluri(t, p), bz = P.benzi(mac), out = [];
+    const G = bz.filter((b) => b.c === 3).length, iu = t[0].length - 1;
+    const pe = (b) => mac.ob.filter((o) => o.t === 8 && bz.reduce((r, x) => (o.v >= x.y0 - 300 ? x : r), bz[0]) === b);
+    const subsoluri = bz.filter((b) => b.c === 5 && pe(b).length);
+    const ultimTot = rows.map((r) => /\d+\s+UA\s+[\d.]+\s*HA/i.test(r.map(S).join(' '))).lastIndexOf(true);
+    let g = {}, k = 0, primul = true;
+    const deschide = (nivel, v) => { g = Object.assign({}, g, v); for (let i = Math.max(0, nivel); i < G; i++) out.push({ banda: 3, grup: i, v: g }); };
+    const eticheta = (x) => { const s = S(x).trim(); return s !== '' && s !== '0' && !/^total/i.test(s) ? s : ''; };
+    rows.forEach((r, i) => {
+      const txt = r.map(S).join(' '), m = txt.match(/(\d+)\s+UA\s+([\d.]+)\s*HA/i);
+      const lab = {}; Object.keys(cfg.col || {}).forEach((j) => { const e = eticheta(r[j]); if (e && j != iu) lab[cfg.col[j][1]] = e; });
+      if (m) {
+        const v = Object.assign({}, g, lab, { nr: +m[1], spr: (+m[2]).toFixed(2) });
+        if (i === ultimTot) { Object.assign(v, { nrua: v.nr, sprtot: v.spr, wnrup: v.nr, wsprtot: v.spr }); out.push({ banda: 8, v }); return; }
+        if (cfg.tot) Object.assign(v, cfg.tot(txt.replace(/\s+\d+\s+UA\s+[\d.]+\s*HA.*$/i, '').trim(), g, k));
+        const b = subsoluri[k++]; if (b) out.push({ banda: 5, grup: b.idx, v });
+        return;
+      }
+      k = 0;
+      const u = S(r[iu]);
+      let niv = null; Object.keys(lab).length && Object.keys(cfg.col).forEach((j) => { if (eticheta(r[j]) && (niv === null || cfg.col[j][0] < niv)) niv = cfg.col[j][0]; });
+      if (niv !== null || (primul && cfg.col)) { deschide(niv === null ? 0 : niv, lab); primul = false; }
+      if (u.trim() && !RAND_UA.test(u)) { const a = cfg.antet && cfg.antet(u); if (a) { deschide(a.nivel, a.v); primul = false; } return; }
+      const toks = u.match(UA_RE) || []; if (!toks.length) return;
+      if (primul) { deschide(0, {}); primul = false; }
+      const v = Object.assign({}, g); toks.forEach((x, j) => { v['ua' + (j + 1)] = x; });
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+  const ua = (cfg) => (t, p, mac) => listaUA(t, p, mac, cfg);
+  const restul = (s) => S(s).replace(/^\s*total\s+\S+\s*/i, '').trim();
+
   const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
   const ADAPTOARE = {
     '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie, '102': clase, '1021': elementeClase, '140': conservare,
+    '211_UP': ua({ col: { 0: [1, 'ts'], 1: [2, 'tp'] } }),
+    '211_SUP': (t, p, mac) => {   // AS2007 tipărește macheta o dată pentru fiecare SUP; „TOTAL SUP” e sumarul ei
+      const rows = fărăTitluri(t, p).filter((r) => !/TOTAL UP/i.test(S(r[3]))), sups = [...new Set(rows.map((r) => S(r[0])))], out = [];
+      sups.forEach((s) => { const o = listaUA([t[0]].concat(rows.filter((r) => S(r[0]) === s)), p, mac, { col: { 1: [0, 'ts'], 2: [1, 'tp'] } }); if (o[0]) o[0].paginaNoua = true; out.push(...o); });
+      return out;
+    },
+    '213': ua({ col: { 0: [0, 'cat'], 1: [1, 'drm'] } }),
+    '215': ua({ antet: (s) => ({ nivel: 0, v: { 'cat.den': s.trim() } }) }),
+    '216': ua({ antet: (s) => (/^\s{10}/.test(s) ? { nivel: 1, v: { lp: s.trim().split(/\s+/)[0], 'cat.den': s.trim().replace(/^\S+\s+/, '') } } : { nivel: 0, v: { 'catden()': s.trim() } }) }),
+    '218': ua({ antet: (s) => { const [c, ...d] = s.trim().split(/\s+/); return /^\s{15}/.test(s) ? { nivel: 1, v: { sol: c, 'solden()': d.join(' ') } } : { nivel: 0, v: { cat: c, 'catden()': d.join(' ') } }; } }),
+    '219': ua({ col: { 0: [0, 'ts'] } }),
+    '21a': ua({ col: { 0: [0, 'den2'], 1: [1, 'dendc()'] }, tot: (s, g, k) => (k === 0 ? { 'lit1+lit2': s.replace(/^total\s+/i, '') } : { den2: (s.match(/\(.*?\)/) || [''])[0], den1: s.replace(/^.*?\)\s*/, '') }) }),
+    '21b': ua({ col: { 0: [0, 'ts'], 1: [1, 'sol'] } }),
+    '21h': ua({ col: { 0: [0, 'crti'], 1: [1, 'lp1'] }, tot: (s, g, k) => (k === 0 ? { 'denlp1()': restul(s.replace(/^total lp1/i, 'x x')) } : { 'dencrt()': restul(s.replace(/^total crt/i, 'x x')) }) }),
     '011': sinteza, '026': structura, '041': folosinta, '042': functionale, '21i': factori,
     '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
     '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
@@ -341,14 +393,39 @@
 
   function inregistrari(cod, t, p, mac) { return (ADAPTOARE[cod] || general)(t, p, mac); }
 
+  const glob = (p) => ({ wdenjd: S(p.ocol), wdenos: 'O.S.' + S(p.os), wup: +p.up || 0, wprop: 1, sw_proj: 'C', sww: 0, numi: 10, 'tot.spr': 0 });   // numi: deceniu (10) / cincinal (5)
   function pdf(jsPDF, cod, t, p, machete) {
     const mac = machetaPentru(cod, machete); if (!mac || !t || t.length < 2) return null;
     const doc = new jsPDF({ orientation: P.paginaPeisaj(mac) ? 'l' : 'p', unit: 'pt', format: 'a4' });
-    const glob = { wdenjd: S(p.ocol), wdenos: 'O.S.' + S(p.os), wup: +p.up || 0, wprop: 1, sw_proj: 'C', sww: 0, numi: 10, 'tot.spr': 0 };   // numi: deceniu (10) / cincinal (5)
-    P.randeaza(doc, mac, inregistrari(cod, t, p, mac), { glob });
+    P.randeaza(doc, mac, inregistrari(cod, t, p, mac), { glob: glob(p) });
     return doc;
   }
   const areMacheta = (cod) => !!MACHETA[cod];
+  // listele desenate după macheta AS2007 în aplicații: cele verificate pe PDF-urile originale (ocolul 5004) și listele de UA-uri
+  // cu adaptor propriu; celelalte rămân la tabelul simplu (ForestralAS.pdfLista) până primesc adaptor
+  const GATA = new Set(['011', '026', '030', '041', '042', '090', '101', '1011', '102', '1021', '130_1', '130_2', '140', '140_1', '160', '21i',
+    '211_UP', '211_SUP', '213', '215', '216', '218', '219', '21a', '21b', '21h']);
+  const areAS = (cod) => GATA.has(cod) && !!MACHETA[cod];
+  const orientare = (cod, machete) => { const m = machetaPentru(cod, machete); return m && P.paginaPeisaj(m) ? 'l' : 'p'; };
+  // adaugă lista în documentul dat (orice unitate); paginaNoua = documentul are deja pagini scrise
+  function adauga(doc, cod, t, p, machete, paginaNoua) {
+    const mac = machetaPentru(cod, machete); if (!mac || !areAS(cod) || !t || t.length < 2) return false;
+    if (paginaNoua) doc.addPage('a4', P.paginaPeisaj(mac) ? 'l' : 'p');
+    P.randeaza(doc, mac, inregistrari(cod, t, p, mac), { glob: glob(p) });
+    return true;
+  }
+  // browser: machetele vin din as2007_machete.js (merge și deschis de pe disc, file://)
+  let incarcare = null;
+  function incarcaMachete() {
+    if (typeof window === 'undefined') return Promise.reject(new Error('doar în browser'));
+    if (window.AS2007_MACHETE) return Promise.resolve(window.AS2007_MACHETE);
+    if (!incarcare) incarcare = new Promise((ok, nu) => {
+      const s = document.createElement('script'); s.src = 'as2007_machete.js';
+      s.onload = () => (window.AS2007_MACHETE ? ok(window.AS2007_MACHETE) : nu(new Error('as2007_machete.js e gol')));
+      s.onerror = () => { incarcare = null; nu(new Error('lipsește as2007_machete.js')); }; document.head.appendChild(s);
+    });
+    return incarcare;
+  }
 
-  return { MACHETA, areMacheta, inregistrari, pdf, machetaPentru, general };
+  return { MACHETA, GATA, areMacheta, areAS, orientare, adauga, incarcaMachete, inregistrari, pdf, machetaPentru, general };
 });
