@@ -77,7 +77,7 @@
 
   // ---------- agregarea pe specii (familia 021..028) ----------
   const COLS02 = ['spr1', 'spr2', 'spr3', 'spr4', 'spr5', 'sprt', 'prt', 'prk', 'vol', 'prvol', 'volha', 'crs', 'crsha', 'vrta', 'clpm', 'cns1', 'cns2', 'cns3'];
-  function clsCns(c) { c = rnd(N(c), 1); return c <= 0.4 ? 1 : c <= 0.6 ? 2 : 3; }
+  function clsCns(c) { c = rnd(N(c), 1); return c < 0.4 ? 1 : c <= 0.6 ? 2 : 3; }   // clase 0.1-0.3 / 0.4-0.6 / 0.7-1.0 (0.4 in clasa 2: UP1 5004, UA 16F, 20C)
   function acc02() { return { spr: [0, 0, 0, 0, 0], sprt: 0, cnst: 0, vol: 0, crs: 0, vrt: 0, clp: 0, cns: [0, 0, 0] }; }
   function add02(a, e) {
     const u = e.ua, spf = N(e.spf), cp = Math.min(Math.max(Math.round(N(e.cp)), 1), 5);
@@ -247,7 +247,7 @@
       return [nm, r2(spr), rnd(spr * 100 / totSpr), r2(s1), spr ? rnd(s1 * 100 / spr) : 0, vol, totVol ? rnd(vol * 100 / totVol) : 0, crs, spr ? rnd(crs / spr, 1) : 0,
         spr ? rnd(d.reduce((a, e) => a + N(e.vrt) * N(e.spf), 0) / spr) : 0, spr ? rnd(d.reduce((a, e) => a + N(e.cp) * N(e.spf), 0) / spr, 1) : 0,
         ...pp(cls3(d, (e) => N(e.cp), [3, 4])), spr ? rnd(d.reduce((a, e) => a + r2(N(e.ua.cns) * N(e.spf)), 0) * 100 / spr) : 0,
-        ...pp(cls3(d, (e) => clsCns(e.ua.cns), [2, 3])), ...pp(cls3(d, (e) => N(e.prp), [5, 8])), ...pp(cls3(d, (e) => N(e.mrg), [3, 8])), ...pp(cls3(d, (e) => N(e.vit), [3, 4]))];
+        ...pp(cls3(d, (e) => clsCns(e.ua.cns), [2, 3])), ...pp(cls3(d, (e) => N(e.prp), [5, 8])), ...pp(cls3(d, (e) => N(e.mrg), [3, 6])), ...pp(cls3(d, (e) => N(e.vit), [3, 4]))];
     };
     const ks = c.ord1UP; const rows = ks.map((k) => linie(k, els.filter((e) => e.elm0 === k)));
     const ps = procente(rows.map((r) => N(r[1])), totSpr), pv = procente(rows.map((r) => r[5]), totVol);
@@ -303,7 +303,7 @@
     const out = antet02(cols, c, 3);
     c.sups.filter((x) => x === 'A').forEach((sup) => {
       const els = c.els.filter((e) => areSpf(e) && e.ua.sup === sup); const top = c.ordSup[sup].slice(0, 4);
-      out.push([sup + ' Total,' + top.map((k) => DEN_SPECII[k] || k).join(',') + ',Alte specii', '', '', ...cols.slice(3).map(() => 0)]);
+      out.push([sup + ' Total,' + [0, 1, 2, 3].map((i) => (top[i] ? DEN_SPECII[top[i]] || top[i] : '')).join(',') + ',Alte specii', '', '', ...cols.slice(3).map(() => 0)]);
       const val = (d) => { const v = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
         d.forEach((e) => { const i = top.indexOf(e.elm); const k = i < 0 ? 4 : i; v[k][0] += N(e.spf); v[k][1] += rnd(N(e.vol) * N(e.ua.spr)); v[k][2] += rnd((N(e.crs) > 0 ? N(e.crs) : N(e.crsc)) * N(e.ua.spr)); });
         return v; };
@@ -597,8 +597,8 @@
   // 211: UA-uri pe tip de statiune si tip de padure (pe SUP si pe UP)
   function bloc211(out, uas, pre) {
     grupe(uas, (u) => N(u.ts)).forEach(([ts, ut]) => {
-      grupe(ut, (u) => N(u.tp)).forEach(([tp, up_]) => {
-        liniiUA(up_, 0).forEach((l, i) => out.push([...pre, i === 0 ? N(ts) : 0, i === 0 ? N(tp) : 0, l]));
+      grupe(ut, (u) => N(u.tp)).forEach(([tp, up_], j) => {   // TS doar pe primul rand al grupei TS
+        liniiUA(up_, 0).forEach((l, i) => out.push([...pre, i === 0 && j === 0 ? N(ts) : 0, i === 0 ? N(tp) : 0, l]));
         out.push([...pre, 0, 0, totUA('TOTAL TP', up_, 9, 11)]);
       });
       out.push([...pre, 0, 0, totUA('TOTAL TS', ut, 9, 11)]);
@@ -694,8 +694,8 @@
       const amest = sp.endsWith('+'); let first = true;
       grupe(us, cls).forEach(([ci, uc]) => {
         const cv = CLS[ci]; const t = sortUA(uc).map((u) => (amest ? pad(N(u.ua1), 3) + padR(S(u.ua2).replace(/\s+$/, ''), 2) + '(' + compozitie(u)[1] + ') ' : tokUA(u)));
-        const linii = []; let cur = '';                 // randurile se rup la ~100 de caractere (15 UA-uri simple)
-        let nr = 0; t.forEach((x) => { if (cur && (amest ? cur.length + x.length > 100 : nr >= 15)) { linii.push(cur); cur = ''; nr = 0; } cur += x; nr++; }); if (cur) linii.push(cur);
+        const linii = []; let cur = '';                 // randurile se rup la ~96 de caractere (95 acceptat, 99 rupt: 5004 UP2) (15 UA-uri simple)
+        let nr = 0; t.forEach((x) => { if (cur && (amest ? cur.length + x.length > 96 : nr >= 15)) { linii.push(cur); cur = ''; nr = 0; } cur += x; nr++; }); if (cur) linii.push(cur);
         linii.forEach((l, i) => {
           const lab = i ? '' : (cv === prevCv ? '' : cv); if (!i) prevCv = cv;
           out.push([first ? sp.replace(/\s+$/, '') : '', lab, l.replace(/\s+$/, '')]); first = false;
@@ -751,25 +751,25 @@
   L['21i'] = (c) => {
     const out = [['den', 'grad', 'lp1', 'uauri'], ['', '', '', c.ocol], ['', '', '', c.titlu]]; const toate = new Set(); const lp = (u) => T(u.lp1).toUpperCase();
     const tot = (uas) => STR(uas.length, 3) + ' UA' + STR(sumSpr(uas), 10, 2) + ' HA';
+    // ca in AS2007: inregistrari (factor, grad, LP1) de cate max. 15 UA, sortate pe grad, LP1, UA; la listare bucla pe grad
+    // contine bucla pe LP1, care nu verifica gradul: un grad nou cu acelasi LP1 continua grupa LP1 si gradul curent
     F21A.forEach(([lit, gr, eticheta, nume]) => {
-      const pePas = lit === 'R' || lit === 'T';    // roca si tulpinile: subgrupe pe fiecare grad; restul: un singur grup pe factor
-      const subgr = pePas ? gr.split('').map((g) => [g]) : [gr.split('')];
-      const uf = []; let first = true;
-      subgr.forEach((gs) => {
-        const gradUA = new Map(); c.uas.forEach((u) => { const g = gs.find((x) => coduriDC(u).includes(lit + x)); if (g !== undefined) gradUA.set(u, g); });
-        const ug = [...gradUA.keys()]; if (!ug.length) return;
-        const cod = lit + gs.find((g) => ug.some((u) => gradUA.get(u) === g));
-        ug.forEach((u) => { if (!uf.includes(u)) uf.push(u); toate.add(u); });
-        let fg = true;
-        grupe(ug, lp).forEach(([k, uk]) => {
-          let i = 0;
-          gs.forEach((g) => { const ud = uk.filter((u) => gradUA.get(u) === g); if (!ud.length) return;
-            liniiUA(ud, 0).forEach((l) => { out.push([first ? eticheta : '', fg ? cod : '', i === 0 ? k : '', l]); first = false; fg = false; i++; }); });
+      const rec = []; gr.split('').forEach((g) => { const ug = c.uas.filter((u) => coduriDC(u).includes(lit + g)); if (!ug.length) return;
+        grupe(ug, lp).forEach(([k, uk]) => liniiUA(uk, 0).forEach((l, i) => rec.push({ g, k, l, uas: i === 0 ? uk : [] }))); });
+      if (!rec.length) return;
+      const uf = []; rec.forEach((r) => r.uas.forEach((u) => { if (!uf.includes(u)) uf.push(u); toate.add(u); }));
+      let i = 0, first = true;
+      while (i < rec.length) {
+        const g = rec[i].g, ug = []; let fg = true;
+        do {
+          const k = rec[i].k, uk = []; let fk = true;
+          while (i < rec.length && rec[i].k === k) { const r = rec[i]; r.uas.forEach((u) => { uk.push(u); ug.push(u); });
+            out.push([first ? eticheta : '', fg ? lit + g : '', fk ? k : '', r.l]); first = false; fg = false; fk = false; i++; }
           out.push(['', '', k ? 'TOTAL LP1 ' + (NOM['3'][k] || [''])[0] : 'TOTAL LP1', tot(uk)]);
-        });
-        out.push(['', 'TOTAL ' + cod, '', tot(ug)]);
-      });
-      if (uf.length) out.push(['Total', eticheta, nume, tot(uf)]);
+        } while (i < rec.length && rec[i].g === g);
+        out.push(['', 'TOTAL ' + lit + g, '', tot(ug)]);
+      }
+      out.push(['Total', eticheta, nume, tot(uf)]);
     });
     const t = [...toate]; out.push(['Total UP', '', '', tot(t)]);
     return out;
@@ -934,7 +934,7 @@
   function suprafete(c, sup) {
     const cic = N(c.cic[sup]) || 120; const uas = c.uas.filter((u) => u.sup === sup && N(u.spr) > 0);
     const lp = (AS.PAR102 || null);
-    const r = AS.procedeulSuprafetei(uas.map((u) => ({ ua: u, spr: N(u.spr), ta: N(u.ta), te: N(u.te), gf: N(u.gf), urg: N(u.urg) })),
+    const r = AS.procedeulSuprafetei(uas.map((u) => ({ ua: u, spr: N(u.spr), ta: N(u.ta), te: N(u.te), gf: N(u.gf), urg: N(u.urg), tp: u.tp, fct1: u.fct1 })),
       c.els.filter((e) => e.ua.sup === sup).map((e) => ({ lp1: e.ua.lp1, vol: N(e.vol), spr: N(e.ua.spr), pex1: N(e.pex1) })), cic);
     return { r, cic, uas };
   }
@@ -956,10 +956,10 @@
     c.sups.filter((x) => x === 'A').forEach((sup) => {
       const { r, cic, uas } = suprafete(c, sup); const F = (v) => STR(v, 7, 2), I = (v) => STR(v, 7);
       const row = (...a) => { const x = [sup, ...a]; while (x.length < 18) x.push(''); return x; };
-      out.push(row('Suprafata totala:', F(r.SFM1))); out.push(row('Cilclul:', I(cic)));
+      out.push(row('Suprafata totala:', F(r.ST))); out.push(row('Cilclul:', I(cic)));
       out.push(row('SFM1:', F(r.SFM1), 'ST6:', F(r.ST6), 'SU1:', F(r.SU1), 'SU2:', F(r.SU2)));
       out.push(row('SP1P:', F(r.SP1P), 'SP1D:', F(r.SP1D))); out.push(row('M:', F(r.M), 'E:', F(r.E), 'Q:', F(r.Q)));
-      const v = r.SP1D > 0 ? vg102(c, uas, r.SP1D) : { vg: [0, 0, 0, 0], pd: 0 }; const fv = (x) => (x ? STR(x, 7, 1) : '');
+      const v = r.SP1D > 0 ? vg102(c, uas, r.SP1D) : { vg: [0, 0, 0, 0], pd: 0 }; const fv = (x) => (x ? STR(x, 7, 2) : '');   // STR(VG,7,2): FoxPro scade zecimalele cand nu incap (15204.0)
       out.push(row('VG1:', fv(v.vg[0]), 'VG2:', fv(v.vg[1]), 'VG3:', fv(v.vg[2]), 'VG4:', fv(v.vg[3])));
       out.push(row('NR:', 'LP1:', 'SP1:', 'LP2:', 'SP2:', 'LP3:', 'SP3:', 'LP4:', 'SP4:', 'LP5:', 'SP5:', 'LP6:', 'SP6:', 'LP7:', 'SP7:', 'LP8:', 'SP8:'));
       const lp = r.LP || []; const nr = [I(lp.length)]; lp.forEach((l, i) => nr.push(I(l), r.SP[i] ? F(r.SP[i]) : '')); out.push(row(...nr));
@@ -1021,8 +1021,18 @@
     return out;
   };
   // 140 / 110codru: UA-urile cu taieri de conservare (140) sau tratamente (110, subunitatea A)
-  const NRX = { TC: 2, P1: 4, P2: 6, P3: 4 };
-  const RS = ['', 'intim', 'buchete', 'grupe', 'pilcuri mici', 'pilcuri mari', 'fisii', 'mixt'];
+  // randul de total al UA (L110, L140): tipul functional (functia dentip din lis110, listele SIR1..SIR6 din as2007.exe)
+  const SIR_TF = [null, '3I*5C*5D*5F*5J*5O*6A*6B*6F*6G*6J*6M*6Q',
+    '1A*2A*2B*2C*2D*2E*2F*2H*2I*2J*3A*3B*3C*3E*3F*3H*3J*3L*3M*4A*4C*4E*4G*4H*5A*5E*5G*5H*5I*5K*5L*5M*5P*5U*6C*6N',
+    '1B*1E*1F*1G*1H*1I*2G*2K*3G*3K*3N*4B*4D*5B*5N*6D*6H*6K*6O*6R', '1C*1D*2L*3D*4F*4I*5G*5Q*5R*5S*5T*6E*6I*6L*6P', '1A*1B', '1C*1D'];
+  function tipFunctional(u) {
+    const gf = N(u.gf), f = T(u.fct1).toUpperCase(), are_ = (i) => f !== '' && SIR_TF[i].split('*').includes(f);
+    if (gf === 1 && f === '5G') return T(u.sup) === 'M' ? 2 : 4;
+    for (let i = 1; i <= 4; i++) if (gf === 1 && are_(i)) return i;
+    for (let i = 5; i <= 6; i++) if (gf === 2 && are_(i)) return i;
+    return 0;
+  }
+  const RS = ['', 'intim', 'buchete', 'grupe', 'palcuri mici', 'palcuri mari', 'fisii', 'mixt'];
   function semintis(u) {                           // 'Semintis natural  8FA 2BR        /10 ani 0.5S mixt' (5 locuri pentru speciile din MEL)
     const s_ = S(u.mel), sl = [];
     for (let i = 0; i < 5; i++) { const g = s_.slice(i * 4, i * 4 + 4); const k = g.slice(0, 3).trim(), v = g.slice(3).trim(); sl.push(k && v && v !== '0' ? v + k : ''); }
@@ -1053,7 +1063,7 @@
       const t = bloc140(c, out, sup, uas, {
         vex: (e) => N(e.vextc), lab: (u, i) => [i ? '' : eti(u), 0, 0, 0],
         cols: (e, i, sf, v0, c0, x, den) => (e ? [e.elm0, N(e.prp), N(e.vrt), N(e.cp), v0, v0 + 5 * c0, den, x, 0, 0] : ['', 0, 0, 0, 0, 0, den, 0, 0, 0]),
-        sum: (u, sup_, sp, sv, sc, s5, sx) => [sup_, String(NRX[T(u.lp1).toUpperCase()] || ''), N(u.spr), N(u.cns), N(u.dst), '', 0, N(u.ta), N(u.clp), sv, s5, '', sx, s5 ? rnd(sx * 100 / s5) : 0, 0],
+        sum: (u, sup_, sp, sv, sc, s5, sx) => [sup_, String(tipFunctional(u)), N(u.spr), N(u.cns), N(u.dst), '', 0, N(u.ta), N(u.clp), sv, s5, '', sx, s5 ? rnd(sx * 100 / s5) : 0, 0],
         txt: (t_) => [t_, 0, 0, 0, '', 0, 0, 0, 0, 0, '', 0, 0, 0], sem: semintis });
       out.push([sup, 'Total', r2(t.spf), 0, 0, '', 0, 0, 0, t.vol, t.v5, '', t.vex, 0, t.spf ? rnd(t.vex / t.spf) : 0]);
     });
@@ -1077,7 +1087,7 @@
       dec: true, vex: (e) => N(e.vexpr), lab: (u, i) => ['', i ? '' : eti(u) + (N(u.dec1) ? ' %' : ''), 0, 0],
       cols: (e, i, sf, v0, c0, x, den) => (e ? [e.elm0, sf, N(e.vrt), N(e.cp), N(e.cal), v0, 5 * c0, v0 + 5 * c0, den, x, 0, 0] : ['', 0, 0, 0, 0, 0, 0, 0, den, 0, 0, 0]),
       sum: (u, sup_, sp, sv, sc, s5, sx) => { const pr = u.els.reduce((a, e) => a + N(e.cal) * N(e.spf), 0) / (u.els.reduce((a, e) => a + N(e.spf), 0) || 1);
-        return [sup_, '', String(NRX[T(u.lp1).toUpperCase()] || ''), N(u.cns), N(u.dst), '', r2(sp), N(u.ta), N(u.clp), rnd(pr), sv, sc, s5, '', sx, s5 ? rnd(sx * 100 / s5) : 0, 0]; },
+        return [sup_, '', String(tipFunctional(u)), N(u.cns), N(u.dst), '', r2(sp), N(u.ta), N(u.clp), rnd(pr), sv, sc, s5, '', sx, s5 ? rnd(sx * 100 / s5) : 0, 0]; },
       txt: (t_) => ['', t_, 0, 0, '', 0, 0, 0, 0, 0, 0, 0, '', 0, 0, 0],
       sem: semintis });
     out.push(['A', 'T', 'Total', 0, 0, '', r2(t.spf), 0, 0, 0, t.vol, 0, t.v5, '', t.vex, 0, t.spf ? rnd(t.vex / t.spf) : 0]);
@@ -1132,18 +1142,30 @@
       l.reduce((a, u) => a + vol(u), 0), 0, 0, r2(s_), l.reduce((a, u) => a + sx(u, f), 0)]; };
     const bloc = (lab, uas) => {
       const r = sortUA(uas.filter((u) => areLP(u, RE_RA))), cu = sortUA(uas.filter((u) => areLP(u, RE_CU)));
-      const ig = uas.filter((u) => areLP(u, RE_IG)), iv = uas.reduce((a, u) => a + sx(u, 'vexig'), 0), n = Math.max(r.length, cu.length, 1);
-      return { r, cu, ig, iv, n };
+      const dg = sortUA(uas.filter((u) => areLP(u, RE_DG)));
+      const ig = uas.filter((u) => areLP(u, RE_IG)), iv = uas.reduce((a, u) => a + sx(u, 'vexig'), 0), n = Math.max(r.length, cu.length, dg.length, 1);
+      return { r, cu, dg, ig, iv, n };
     };
+    const sprDg = (u) => { let d = 0; [1, 2, 3].forEach((i) => { if (RE_DG.test(T(u['lp' + i]).toUpperCase())) d += N(u['dec' + i]) || 10; }); return r2(N(u.spr) * d * (N(c.perioada) || 1) / 10); };
+    const totD = (l) => { const s_ = l.reduce((a, u) => a + sprDg(u), 0); return [r2(s_), s_ ? rnd(l.reduce((a, u) => a + N(u.ta) * sprDg(u), 0) / s_) : 0]; };
     const tot = (lab, uas) => { const b = bloc(lab, uas); const tr = totR(b.r, 'vexra'), tc = totR(b.cu, 'vexcu');
-      return [lab, ...tr, ...tc.slice(0, 5), tc[6], tc[7], tc[8], '', 0, 0, r2(sumSpr(b.ig)), b.iv, tr[8] + tc[8] + b.iv]; };
-    grupe(c.uas, (u) => T(u.drm)).forEach(([d, ud]) => {
-      const b = bloc(d, ud);
-      for (let i = 0; i < b.n; i++) { const rr = cel(b.r[i], 'vexra'), cc = cel(b.cu[i], 'vexcu'); const iv = i === 0 ? b.iv : 0;
-        out.push([i ? '' : d, ...rr, ...cc.slice(0, 2), cc[2], cc[3], cc[4], cc[6], cc[7], cc[8], '', 0, 0, i ? 0 : r2(sumSpr(b.ig)), iv, rr[8] + cc[8] + iv]); }
-      out.push(tot('Total drum', ud));
+      return [lab, ...tr, ...tc.slice(0, 5), tc[6], tc[7], tc[8], '', ...totD(b.dg), r2(sumSpr(b.ig)), b.iv, tr[8] + tc[8] + b.iv]; };
+    // grupa 1 = drumuri din categoriile DP, DE, CF, FE; grupa 2 = restul; in grupa: categoria (primele 2 litere) si drumul
+    const grupaDrm = (u) => (['DP', 'DE', 'CF', 'FE'].includes(T(u.drm).slice(0, 2).toUpperCase()) ? 1 : 2);
+    grupe(c.uas, grupaDrm).forEach(([, ug]) => {
+      grupe(ug, (u) => T(u.drm).slice(0, 2)).forEach(([, uc]) => {
+        grupe(uc, (u) => T(u.drm)).forEach(([d, ud]) => {
+          const b = bloc(d, ud);
+          for (let i = 0; i < b.n; i++) { const rr = cel(b.r[i], 'vexra'), cc = cel(b.cu[i], 'vexcu'); const iv = i === 0 ? b.iv : 0;
+            const g = b.dg[i];
+            out.push([i ? '' : d, ...rr, ...cc.slice(0, 2), cc[2], cc[3], cc[4], cc[6], cc[7], cc[8], g ? eti(g) : '', g ? sprDg(g) : 0, g ? N(g.ta) : 0, i ? 0 : r2(sumSpr(b.ig)), iv, rr[8] + cc[8] + iv]); }
+          out.push(tot('Total drum', ud));
+        });
+        out.push(tot('Total cat. drum', uc));
+      });
+      out.push(tot('Total grupa', ug));
     });
-    out.push(tot('Total cat. drum', c.uas)); out.push(tot('Total grupa', c.uas)); out.push(tot('Total general', c.uas));
+    out.push(tot('Total general', c.uas));
     return out;
   };
   // 150_1 / 150_2: accesibilitate si volume de extras pe drumuri / clase de distanta
