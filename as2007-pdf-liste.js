@@ -36,7 +36,16 @@
     const z = []; rows.forEach((r) => r.forEach((v, j) => { if (typeof v === 'number' && !Number.isInteger(v)) z[j] = Math.max(z[j] || 0, (S(v).split('.')[1] || '').length); }));
     return z;
   }
-  const varsRand = (c, r, z) => { const v = {}; c.forEach((k, j) => { const x = r[j]; v[k] = typeof x === 'number' && z[j] ? x.toFixed(z[j]) : x; }); return v; };
+  const varsRand = (c, r, z) => {
+    const v = {};
+    c.forEach((k, j) => { const x = r[j]; const d = /spr/.test(k) && !/^pr/.test(k) ? 2 : z[j]; v[k] = typeof x === 'number' && x !== 0 && d ? x.toFixed(d) : x; });   // suprafețele: 2 zecimale ca în AS2007 (pr… = procente)
+    return v;
+  };
+  // câmpurile medii din subsoluri, ex. round(wrvrt1/wrspr1,0) -> valoarea coloanei rvrt din rândul de total
+  function medii(mac, v) {
+    mac.ob.forEach((o) => { const m = o.t === 8 && o.e.toLowerCase().match(/^round\(w([a-z]+?)\d?\/w[a-z]+?\d?,(\d)\)$/); if (m && m[1] in v) v[o.e.toLowerCase()] = v[m[1]]; });
+    return v;
+  }
 
   // ---------- adaptorul general: un rând = o bandă de detaliu; grupurile după expresia benzii ----------
   // campuri: {expresie din machetă (litere mici): fn(vars rând) -> valoare} pentru expresiile fără coloană în tabel
@@ -44,7 +53,11 @@
     const c = cap(t), toate = fărăTitluri(t, p), z = zecimale(toate);
     // rândurile de după primul rând gol sunt sumarul (ex. „Supr.totala”, „Nr. UA”): merg în câmpurile benzii de sumar, în ordinea citirii
     const gol = (r) => r.every((x) => x === '' || x === 0);
-    const kg = toate.findIndex(gol), rows = kg >= 0 ? toate.slice(0, kg) : toate, sumar = kg >= 0 ? toate.slice(kg).filter((r) => !gol(r)) : [];
+    const kg = toate.findIndex(gol); let rows = kg >= 0 ? toate.slice(0, kg) : toate; const sumar = kg >= 0 ? toate.slice(kg).filter((r) => !gol(r)) : [];
+    // rândul final „TOTAL” se desenează în banda de sumar când aceasta are câmpurile coloanelor (ex. L140.1)
+    let total = null;
+    const bS = P.benzi(mac).find((b) => b.c === 8);
+    if (bS && bS.ht && rows.length && /^total$/i.test(S(rows[rows.length - 1][0]).trim()) && !sumar.length) { total = rows[rows.length - 1]; rows = rows.slice(0, -1); }
     const cu = (v) => { if (campuri) Object.keys(campuri).forEach((k) => { v[k] = campuri[k](v); }); return v; };
     const grupuri = P.benzi(mac).filter((b) => b.c === 3);
     const out = []; let chei = null, ultim = null;
@@ -63,6 +76,10 @@
       out.push({ banda: 4, v }); chei = k; ultim = v;
     });
     if (chei) for (let i = grupuri.length - 1; i >= 0; i--) out.push({ banda: 5, grup: grupuri.length - 1 - i, v: ultim });
+    if (total) {
+      const vt = cu(varsRand(c, total, z)); Object.keys(vt).forEach((k) => { if (!k.startsWith('w')) vt['w' + k] = vt[k]; });   // ex. wproc = proc
+      out.push({ banda: 8, v: vt });
+    }
     if (sumar.length) {
       const bz = P.benzi(mac), bs = bz.find((b) => b.c === 8);
       if (bs) {
@@ -106,9 +123,63 @@
     return out;
   }
 
+  // ---------- L160: UA-urile pe SUP (9 pe rând), subsol SUP „Total / Suprafata / Nr.UA-uri”, sumar „Total UP” ----------
+  function subunitati(t, p) {
+    const rows = fărăTitluri(t, p), out = []; let sup = null;
+    const totaluri = (r) => ({ spr: parseFloat(S(r[2])) || 0, nr: parseInt(S(r[4]), 10) || 0 });
+    rows.forEach((r) => {
+      const c0 = S(r[0]).trim();
+      if (/^total up$/i.test(c0)) { out.push({ banda: 8, v: totaluri(r) }); return; }
+      if (/^total$/i.test(c0)) { out.push({ banda: 5, grup: 0, v: Object.assign({ sup }, totaluri(r)) }); sup = null; return; }
+      const v = { sup: c0 }; for (let i = 1; i <= 9; i++) v['ua' + i] = S(r[i]);
+      if (sup === null) { sup = c0; out.push({ banda: 3, grup: 0, v }); }
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
+  // ---------- L130.1: grupă > categorie drum > drum; UA pe rânduri; subsoluri „Total drum / cat. drum / grupa”, sumar „Total general” ----------
+  function ingrijire(t, p, mac) {
+    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows), out = [];
+    rows.forEach((r) => {
+      const v = medii(mac, varsRand(c, r, z)), e = S(r[0]).trim().toLowerCase();
+      if (e === 'total drum') out.push({ banda: 5, grup: 0, v });
+      else if (e === 'total cat. drum') out.push({ banda: 5, grup: 1, v });
+      else if (e === 'total grupa') out.push({ banda: 5, grup: 2, v });
+      else if (e === 'total general') out.push({ banda: 8, v });
+      else if (!S(r[1]).trim() && !S(r[10]).trim() && !S(r[18]).trim()) { v['inidr()'] = r[0]; out.push({ banda: 3, grup: 2, v }); }   // rând de drum
+      else out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
+  // ---------- L130.2: pe UP și SUP: „Pos. dec.”, speciile cu volum (descrescător), „Pos. anuala” ----------
+  function recapitulatie(t, p, mac) {
+    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows), out = [];
+    const grupe = []; let g = null;
+    rows.forEach((r) => {
+      const e = S(r[0]), sup = e.trim() && e[0] !== ' ' ? e[0] : '', rest = e.slice(1).trim();
+      if (/^Posibilitate decenala$/i.test(rest)) { g = { sup, dec: r, sp: [], an: null }; grupe.push(g); }
+      else if (/^Posibilitate anuala$/i.test(rest)) { if (g) g.an = r; }
+      else if (g) g.sp.push([rest, r]);
+    });
+    // „Pos. dec.” / „Pos. anuala” încep din coloana UP/SUP și nu se taie (ca în AS2007); speciile stau în coloana lor
+    const rand = (r, eticheta, sup, total) => { const v = varsRand(c, r, z); v['facden()'] = total ? '' : eticheta; v['facsup()'] = total ? eticheta : (sup || ''); v.__netaiat = ['facsup()']; v.secv = 1; return v; };
+    grupe.forEach((x) => {
+      if (!x.dec.slice(1).some((y) => y !== 0 && y !== '')) return;        // SUP fără lucrări: nu apare în AS2007
+      out.push({ banda: 4, v: rand(x.dec, 'Pos. dec.', '', true) });
+      x.sp.filter(([, r]) => (r[7] || 0) !== 0).sort((a, b) => (b[1][7] || 0) - (a[1][7] || 0)).forEach(([sp, r], i) => {
+        const rr = r.slice(); rr[8] = rr[8] || rr[7];                       // totalul speciei = volumul de igienă
+        out.push({ banda: 4, v: rand(rr, sp, i === 0 ? x.sup : '') });
+      });
+      if (x.an) out.push({ banda: 4, v: rand(x.an, 'Pos. anuala', '', true) });
+    });
+    return out;
+  }
+
   const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
   const ADAPTOARE = {
-    '101': posibilitate, '1011': posibilitate,
+    '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie,
     '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
     '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
   };
@@ -118,7 +189,7 @@
   function pdf(jsPDF, cod, t, p, machete) {
     const mac = machetaPentru(cod, machete); if (!mac || !t || t.length < 2) return null;
     const doc = new jsPDF({ orientation: P.paginaPeisaj(mac) ? 'l' : 'p', unit: 'pt', format: 'a4' });
-    const glob = { wdenjd: S(p.ocol), wdenos: 'O.S.' + S(p.os), wup: +p.up || 0, wprop: 1, sw_proj: 'C', sww: 0 };
+    const glob = { wdenjd: S(p.ocol), wdenos: 'O.S.' + S(p.os), wup: +p.up || 0, wprop: 1, sw_proj: 'C', sww: 0, numi: 10, 'tot.spr': 0 };   // numi: deceniu (10) / cincinal (5)
     P.randeaza(doc, mac, inregistrari(cod, t, p, mac), { glob });
     return doc;
   }

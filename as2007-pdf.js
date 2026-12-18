@@ -172,7 +172,7 @@
         if (o.sv && o.t === 8) { if (repetat.get(o) === s && s !== '') return; repetat.set(o, s); }   // „nu repeta valoarea”
         if (s === '' || !s.trim()) return;
         doc.setFont('times', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 8);
-        if (o.t === 8) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2) c = o.o === 1 ? c.slice(1) : c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
+        if (o.t === 8 && !(v.__netaiat && v.__netaiat.includes(o.e))) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2) c = o.o === 1 ? c.slice(1) : c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
         scrie(o, s, x, yy, w);
       });
       y += b.ht;
