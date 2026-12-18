@@ -167,7 +167,8 @@
       [...ob].sort((p, q) => p.v - q.v).forEach((o) => { if (!r || o.v - r.v0 >= 500) { r = { v0: o.v, ob: [] }; rand.push(r); } r.ob.push(o); });
       const mut = new Map(); let sc = 0;
       rand.forEach((rd, i) => {
-        const gol = rd.ob.every((o) => ascuns(o, v) || (o.t === 8 && o.rb && !valoare(o, v).trim()));   // netipărit (print when) sau câmp gol
+        const tx = rd.ob.filter((o) => o.t === 5 || o.t === 8);       // liniile și chenarele nu decid (rândul doar cu linii rămâne)
+        const gol = tx.length > 0 && tx.every((o) => o.rb && (ascuns(o, v) || (o.t === 8 && !valoare(o, v).trim())));   // marcat „remove line if blank” și netipărit (print when) sau gol
         if (gol) sc += (i + 1 < rand.length ? rand[i + 1].v0 : b.y0 + b.ht) - rd.v0;
         else rd.ob.forEach((o) => mut.set(o, sc));
       });
