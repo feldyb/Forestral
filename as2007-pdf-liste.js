@@ -39,12 +39,17 @@
   const varsRand = (c, r, z) => { const v = {}; c.forEach((k, j) => { const x = r[j]; v[k] = typeof x === 'number' && z[j] ? x.toFixed(z[j]) : x; }); return v; };
 
   // ---------- adaptorul general: un rând = o bandă de detaliu; grupurile după expresia benzii ----------
-  function general(t, p, mac) {
-    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows);
+  // campuri: {expresie din machetă (litere mici): fn(vars rând) -> valoare} pentru expresiile fără coloană în tabel
+  function general(t, p, mac, campuri) {
+    const c = cap(t), toate = fărăTitluri(t, p), z = zecimale(toate);
+    // rândurile de după primul rând gol sunt sumarul (ex. „Supr.totala”, „Nr. UA”): merg în câmpurile benzii de sumar, în ordinea citirii
+    const gol = (r) => r.every((x) => x === '' || x === 0);
+    const kg = toate.findIndex(gol), rows = kg >= 0 ? toate.slice(0, kg) : toate, sumar = kg >= 0 ? toate.slice(kg).filter((r) => !gol(r)) : [];
+    const cu = (v) => { if (campuri) Object.keys(campuri).forEach((k) => { v[k] = campuri[k](v); }); return v; };
     const grupuri = P.benzi(mac).filter((b) => b.c === 3);
     const out = []; let chei = null, ultim = null;
     rows.forEach((r) => {
-      const v = varsRand(c, r, z);
+      const v = cu(varsRand(c, r, z));
       const k = grupuri.map((g, i) => {
         const x = S(P.evalueaza(g.e, v)).trim();
         return x === '' || /^total$/i.test(x) ? (chei ? chei[i] : '') : x;        // gol / Total = același grup (AS2007 nu repetă valoarea)
@@ -58,34 +63,55 @@
       out.push({ banda: 4, v }); chei = k; ultim = v;
     });
     if (chei) for (let i = grupuri.length - 1; i >= 0; i--) out.push({ banda: 5, grup: grupuri.length - 1 - i, v: ultim });
+    if (sumar.length) {
+      const bz = P.benzi(mac), bs = bz.find((b) => b.c === 8);
+      if (bs) {
+        const inS = (o) => { let r = bz[0]; bz.forEach((b) => { if (o.v >= b.y0 - 300) r = b; }); return r === bs; };
+        const f = mac.ob.filter((o) => o.t === 8 && inS(o) && !/^(_pageno|wdenjd|wdenos|wup|sup)$|^iif\(wup/i.test(o.e)).sort((a, b) => (Math.abs(a.v - b.v) < 400 ? a.h - b.h : a.v - b.v));
+        const vs = Object.assign({}, ultim || {});
+        f.forEach((o, i) => { const r = sumar[i]; if (!r) return; const j = r.findIndex((x, k) => k > 0 && x !== '' && x !== 0); vs[o.e.toLowerCase()] = j > 0 ? r[j] : ''; });
+        out.push({ banda: 8, v: vs });
+      }
+    }
     return out;
   }
 
-  // ---------- L101 / L101.1: pe SUP; antetul SUP cu speciile, detaliu CI..V6, subsolul SUP cu DD..POSIB, ciclu, suprafețe ----------
-  function posibilitate(t, p) {
+  // ---------- L101 / L101.1: pe SUP; antetul SUP cu speciile, detaliu (CI..V6 / VG), subsolul SUP cu DD..POSIB, ciclu, suprafețe ----------
+  // Valorile din subsol se iau după eticheta aflată pe același rând în machetă (ex. „  DD1” -> rândul „DD1” din tabel).
+  function posibilitate(t, p, mac) {
     const rows = fărăTitluri(t, p), nume = (r) => S(r[1]).trim();
+    const bz = P.benzi(mac), subsol = bz.find((b) => b.c === 5);
+    const inBanda = (o) => { let r = bz[0]; bz.forEach((b) => { if (o.v >= b.y0 - 300) r = b; }); return r === subsol; };
+    const ob = mac.ob.filter((o) => o.t !== 9 && inBanda(o));
+    const eticheta = (f) => { const l = ob.filter((o) => o.t === 5 && Math.abs(o.v - f.v) < 400 && o.h < f.h).sort((x, y) => y.h - x.h)[0]; return l ? S(l.e).replace(/^"|"$/g, '').replace(/\r/g, '').trim() : ''; };
     const sups = [...new Set(rows.map((r) => S(r[0])).filter(Boolean))];
     const out = [];
     sups.forEach((sup) => {
       const rs = rows.filter((r) => S(r[0]) === sup);
-      const dupa = (n) => rs.find((r) => nume(r) === n) || [];
-      const tot = (n) => dupa(n)[12] || 0, v1 = (n) => dupa(n)[2] || 0;
+      const dupa = (n) => rs.find((r) => nume(r) === n || nume(r) === n.replace(/:$/, '')) || null;
+      const v = { sup, __ascunde: ['"Total"'] };   // „Total” din antetul SUP nu apare în listele AS2007 (verificat pe 5004)
+      ob.filter((o) => o.t === 8).forEach((f) => {
+        const et = eticheta(f), r = et && dupa(et); if (!r) return;
+        let x = f.h > 55000 ? r[12] : r[2];
+        if (et === 'Q') x = Number(x || 0).toFixed(2);
+        v[f.e.toLowerCase()] = x;
+      });
       const sp = S((rs.find((r) => /^[A-Z]{1,3}\s*,/.test(nume(r))) || [])[1]).split(',').map((x) => x.trim());
-      const v = { sup, dd1: tot('DD1'), dd2: tot('DD2'), ddv3: tot('DD3'), dd3: tot('DD4'), ddv5: tot('DD5'), dd4: tot('DD6'), dm: tot('DM'),
-        q: S(tot('Q') ? Number(tot('Q')).toFixed(2) : ''), posib: tot('POSIB.'), aaa: v1('A:'), mmm: v1('M:'), cic: v1('CICLUL'),
-        spr: v1('SUPRAFATA TOTALA'), spr1: v1('SUPRAFATA IN GR.I FUNCTIONALA'), spr2: v1('SUPRAFATA IN GR.II FUNCTIONALA') };
-      // V1/10 … V6/60 sunt deja împărțite în tabel; macheta le împarte din nou -> le dăm înmulțite
-      [['vd', 'V1/10', 10], ['ve', 'V2/20', 20], ['v3', 'V3/30', 30], ['vf', 'V4/40', 40], ['v5', 'V5/50', 50], ['vg', 'V6/60', 60]].forEach(([k, n, f]) => { v[k] = tot(n) * f; });
       sp.forEach((s, i) => { v['elm' + (i + 1)] = s; });
       const det = []; for (const r of rs) { if (/^DD1$/.test(nume(r))) break; det.push(r); }
       out.push({ banda: 3, grup: 0, v, paginaNoua: true });
-      det.forEach((r) => { const d = Object.assign({}, v, { nume: r[1] }); for (let j = 1; j <= 11; j++) d['vl' + j] = r[j + 1]; out.push({ banda: 4, v: d }); });
+      det.forEach((r) => { const d = Object.assign({}, v, { nume: r[1], 'facnum(nume)': r[1] }); for (let j = 1; j <= 11; j++) d['vl' + j] = r[j + 1]; out.push({ banda: 4, v: d }); });
       out.push({ banda: 5, grup: 0, v });
     });
     return out;
   }
 
-  const ADAPTOARE = { '101': posibilitate, '1011': posibilitate };
+  const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
+  const ADAPTOARE = {
+    '101': posibilitate, '1011': posibilitate,
+    '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
+    '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
+  };
 
   function inregistrari(cod, t, p, mac) { return (ADAPTOARE[cod] || general)(t, p, mac); }
 

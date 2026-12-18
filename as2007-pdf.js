@@ -147,31 +147,40 @@
     // sfârșitul zonei tipăribile, măsurat pe PDF-urile AS2007 (ocolul 5004): ~77 pt jos la paginile culcate, ~47 pt la cele în picioare
     const limita = H - (doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight() ? +(globalThis.__JOS_L || 85) : +(globalThis.__JOS_P || 47)) / IN * U;
     const B = (c, idx) => bz.find((b) => b.c === c && (idx === undefined || b.idx === idx));
-    let pag = 0, y = 0;
+    const scrie = (o, s, x, yy, w) => {
+      const ty = yy + (o.s || 8) * 0.95;
+      if (o.o === 1) doc.text(s.replace(/\s+$/, ''), x + w, ty, { align: 'right' });
+      else if (o.o === 2) doc.text(s.trim(), x + w / 2, ty, { align: 'center' });
+      else doc.text(s.replace(/\s+$/, ''), x, ty);
+    };
+    let pag = 0, y = 0; let repetat = new Map();
     const deseneaza = (b, vars) => {
       const v = Object.assign({}, glob, vars || {}, { _pageno: pag });
       pe.get(b).forEach((o) => {
+        if (v.__ascunde && v.__ascunde.includes(o.e)) return;           // obiect pe care AS2007 nu îl tipărește (stabilit pe listă)
         if (o.pw && !evalueaza(o.pw, v)) return;
-        const x = o.h / U * IN, yy = (y + o.v - b.y0) / U * IN, w = o.w / U * IN, h = o.ht / U * IN;
+        const X0 = o.h / U * IN, yy = (y + o.v - b.y0) / U * IN, w = o.w / U * IN, h = o.ht / U * IN; const x = X0;
         if (o.t === 6 || o.t === 7) {
           doc.setLineWidth(o.p >= 2 ? 1.1 : o.p === 1 ? 0.6 : 0.3);
           if (o.t === 7) doc.rect(x, yy, w, h); else if (w >= h) doc.line(x, yy + h / 2, x + w, yy + h / 2); else doc.line(x + w / 2, yy, x + w / 2, yy + h);
           return;
         }
-        const s = o.t === 5 ? str(evalueaza(o.e, v)).replace(/\r/g, '') : format(evalueaza(o.e, v), o.pic);
+        const k = o.e.toLowerCase();                                   // adaptorul poate da direct valoarea unei expresii
+        let val = o.t === 8 && Object.prototype.hasOwnProperty.call(v, k) ? v[k] : evalueaza(o.e, v);
+        if (o.t === 8 && typeof val === 'number' && val === 0) val = '';   // AS2007 lasă goale câmpurile zero
+        const s = o.t === 5 ? str(val).replace(/\r/g, '') : format(val, o.pic);
+        if (o.sv && o.t === 8) { if (repetat.get(o) === s && s !== '') return; repetat.set(o, s); }   // „nu repeta valoarea”
         if (s === '' || !s.trim()) return;
         doc.setFont('times', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 8);
-        const ty = yy + (o.s || 8) * 0.95;
-        if (o.o === 1) doc.text(s.replace(/\s+$/, ''), x + w, ty, { align: 'right' });
-        else if (o.o === 2) doc.text(s.trim(), x + w / 2, ty, { align: 'center' });
-        else doc.text(s.replace(/\s+$/, ''), x, ty);
+        if (o.t === 8) { let c = s.replace(/\s+$/, ''); while (c.length > 1 && doc.getTextWidth(c.trim()) > w + 0.2) c = o.o === 1 ? c.slice(1) : c.slice(0, -1); if (c !== s.replace(/\s+$/, '')) return scrie(o, c, x, yy, w); }   // FoxPro taie textul la lățimea câmpului
+        scrie(o, s, x, yy, w);
       });
       y += b.ht;
     };
     const subsol = B(7), antet = B(1);
     const pagina = (vars) => {
       if (pag) { if (subsol && subsol.ht) { y = limita - subsol.ht; deseneaza(subsol, vars); } doc.addPage(); }
-      pag++; y = 0; if (antet) deseneaza(antet, vars);
+      pag++; y = 0; repetat = new Map(); if (antet) deseneaza(antet, vars);
     };
     let ultim = {};
     const titlu = B(0);
@@ -183,7 +192,7 @@
       if (y + b.ht > limita - (subsol ? subsol.ht : 0)) pagina(r.v);
       deseneaza(b, r.v); ultim = r.v;
     });
-    const sumar = B(8); if (sumar && sumar.ht) { if (y + sumar.ht > limita) pagina(ultim); deseneaza(sumar, ultim); }
+    const sumar = B(8); if (sumar && sumar.ht && !inregistrari.some((r) => r.banda === 8)) { if (y + sumar.ht > limita) pagina(ultim); deseneaza(sumar, ultim); }
     if (subsol && subsol.ht) { y = limita - subsol.ht; deseneaza(subsol, ultim); }
     return pag;
   }
