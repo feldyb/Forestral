@@ -20,7 +20,15 @@
   // ---------- pornire ----------
   let motorGata = null;
   function motor() {
+    // fetch nu merge când pagina e deschisă direct de pe disc (file://): atunci se încarcă copia as2007_data.js
+    const dinScript = () => new Promise((ok, nu) => {
+      if (window.AS2007_DATA) { ok(window.AS2007_DATA); return; }
+      const s = document.createElement('script'); s.src = 'as2007_data.js';
+      s.onload = () => (window.AS2007_DATA ? ok(window.AS2007_DATA) : nu(new Error('as2007_data.js e gol')));
+      s.onerror = () => nu(new Error('lipsesc as2007_data.json și as2007_data.js')); document.head.appendChild(s);
+    });
     if (!motorGata) motorGata = fetch('as2007_data.json').then((r) => { if (!r.ok) throw new Error('as2007_data.json lipsește'); return r.json(); })
+      .catch(dinScript)
       .then((d) => { AS2007.init(d); AS2007L.init(AS2007); return true; });
     return motorGata;
   }
