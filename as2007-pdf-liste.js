@@ -177,9 +177,61 @@
     return out;
   }
 
+  // ---------- L102: pe SUP, perechi „eticheta: valoare” din tabel -> câmpurile machetei; rândul NR/LP/SP; PI, PD ----------
+  function clase(t, p) {
+    const rows = fărăTitluri(t, p), out = [];
+    const nume = { 'Suprafata totala': 'st', 'Cilclul': 'cic', 'Ciclul': 'cic' };
+    const val = (x) => { const s = S(x).trim(); return s === '' || parseFloat(s) === 0 ? '' : s; };
+    const sups = [...new Set(rows.map((r) => S(r[0])).filter(Boolean))];
+    sups.forEach((sup) => {
+      const rs = rows.filter((r) => S(r[0]) === sup), v = { sup };
+      rs.forEach((r, i) => {
+        if (S(r[1]).trim() === 'NR:') { const n = rs[i + 1] || []; v.nr = val(n[1]); for (let k = 1; k <= 8; k++) { v['lp' + k] = val(n[2 * k]); v['sp' + k] = val(n[2 * k + 1]); } return; }
+        for (let j = 1; j + 1 < r.length; j += 2) { const et = S(r[j]).trim().replace(/:$/, ''); if (!et || /^\s*\d/.test(et)) continue; v[(nume[et] || et).toLowerCase()] = val(r[j + 1]); }
+      });
+      out.push({ banda: 3, grup: 0, v, paginaNoua: true }, { banda: 4, v }, { banda: 5, grup: 0, v });
+    });
+    return out;
+  }
+
+  // ---------- L102.1: SUP (pagină nouă) > SP; UA pe rânduri; „Total SP”, „Total SUP” ----------
+  function elementeClase(t, p, mac) {
+    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows), out = []; let sup = null, sp = null;
+    rows.forEach((r) => {
+      const v = varsRand(c, r, z), s0 = S(r[0]).trim(), s1 = S(r[1]).trim();
+      if (/^total sup$/i.test(s0)) { out.push({ banda: 5, grup: 1, v: Object.assign(v, { sup }) }); sup = null; sp = null; return; }
+      if (/^total sp$/i.test(s1)) { out.push({ banda: 5, grup: 0, v: Object.assign(v, { sup: s0 }) }); sp = null; return; }
+      v['str(ua1,3)+ua2'] = S(r[2]).trim();
+      if (v.crsua) v.crsua = Number(r[c.indexOf('crsua')]).toFixed(2);   // în L102.1 creșterea pe UA are 2 zecimale
+      if (s0 !== sup) { sup = s0; out.push({ banda: 3, grup: 0, v, paginaNoua: true }); }
+      if (s1 !== sp) { sp = s1; out.push({ banda: 3, grup: 1, v }); }
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
+  // ---------- L140: pe SUP (și etapă); rând UA, elemente, rândul tip funcțional/SPR/CNS, compoziția-țel, semințișul; total pe SUP ----------
+  function conservare(t, p, mac) {
+    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows), out = []; let sup = null;
+    rows.forEach((r) => {
+      const v = varsRand(c, r, z), s0 = S(r[0]).trim(), u = S(r[1]); v.etapa = ''; v.sup = s0; v['facet()'] = '5*CR';   // antetul: volum + 5 creșteri
+      if (/^total$/i.test(u.trim())) {
+        const tot = { 'sup.spf': v.spf, 'sup.volsup': v.vol, 'sup.vol5crs': v.volcrs5, 'sup.vrecsup': v.volpr, 'round(sup.vrecsup/sup.spf,0)': v.mc_ha,
+          wwspf: v.spf, wwvol: v.vol, wwvol5crs: v.volcrs5, wwvolpr: v.volpr, 'round(wwvolpr/wwspf,0)': v.mc_ha, etapa: '', sup: s0, 'facet()': '5*CR' };
+        out.push({ banda: 5, grup: 0, v: tot }, { banda: 5, grup: 1, v: tot }); sup = null; return;
+      }
+      if (s0 !== sup) { sup = s0; out.push({ banda: 3, grup: 0, v, paginaNoua: true }, { banda: 3, grup: 1, v }); }
+      v.comptel = ''; v.tipf = '';
+      if (/^(Compozitie|Semintis)/.test(u.trim())) { v.comptel = u.trim().replace(/\s{2,}/, '   '); v.ua = ''; }
+      else if (Number(v.cns)) { v.tipf = u.trim(); v.ua = ''; }
+      out.push({ banda: 4, v });
+    });
+    return out;
+  }
+
   const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
   const ADAPTOARE = {
-    '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie,
+    '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie, '102': clase, '1021': elementeClase, '140': conservare,
     '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
     '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
   };
