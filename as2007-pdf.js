@@ -115,7 +115,7 @@
   function benzi(mac) {
     let y = 0; const g = { 3: 0, 5: 0 };
     return mac.ob.filter((o) => o.t === 9).map((b) => {
-      const z = { c: b.c, e: b.e || '', y0: y, ht: b.ht, idx: g[b.c] !== undefined ? g[b.c]++ : 0 }; y += b.ht + BARA; return z;
+      const z = { c: b.c, e: b.e || '', y0: y, ht: b.ht, pb: !!b.pb, idx: g[b.c] !== undefined ? g[b.c]++ : 0 }; y += b.ht + BARA; return z;
     });
   }
   function obiecte(mac) {
@@ -145,7 +145,7 @@
     const glob = opt.glob || {};
     const H = doc.internal.pageSize.getHeight() / IN * U;            // în unități FRX
     // sfârșitul zonei tipăribile, măsurat pe PDF-urile AS2007 (ocolul 5004): ~77 pt jos la paginile culcate, ~47 pt la cele în picioare
-    const limita = H - (doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight() ? +(globalThis.__JOS_L || 85) : +(globalThis.__JOS_P || 55)) / IN * U;
+    const limita = H - (doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight() ? +(globalThis.__JOS_L || 1) : +(globalThis.__JOS_P || 1)) / IN * U;
     const B = (c, idx) => bz.find((b) => b.c === c && (idx === undefined || b.idx === idx));
     const scrie = (o, s, x, yy, w) => {
       const ty = yy + (o.s || 8) * 0.95;
@@ -178,7 +178,7 @@
       y += b.ht;
     };
     const subsolB = B(7), antet = B(1);
-    const subsol = subsolB && pe.get(subsolB).length ? subsolB : null;   // subsolul de pagină gol nu ocupă loc
+    const subsol = subsolB;
     const pagina = (vars) => {
       if (pag) { if (subsol && subsol.ht) { y = limita - subsol.ht; deseneaza(subsol, vars); } doc.addPage(); }
       pag++; y = 0; repetat = new Map(); if (antet) deseneaza(antet, vars);
@@ -188,8 +188,10 @@
     pagina(inregistrari[0] ? inregistrari[0].v : {});
     if (titlu && titlu.ht) deseneaza(titlu, inregistrari[0] ? inregistrari[0].v : {});
     inregistrari.forEach((r) => {
-      if (r.paginaNoua && y > (antet ? antet.ht : 0)) pagina(r.v);
-      const b = B(r.banda, r.banda === 3 || r.banda === 5 ? (r.grup || 0) : undefined); if (!b) return;
+      const b = B(r.banda, r.banda === 3 || r.banda === 5 ? (r.grup || 0) : undefined);
+      if ((r.paginaNoua || (b && b.c === 3 && b.pb)) && y > (antet ? antet.ht : 0)) pagina(r.v);   // grup „pe pagină nouă”
+      if (!b) return;
+      if (r.banda === 3) repetat.forEach((_, o) => { if (o.sg && o.sg - 6 >= (r.grup || 0)) repetat.delete(o); });   // SUPGROUP: la schimbarea grupului valoarea se tipărește din nou
       if (y + b.ht > limita - (subsol ? subsol.ht : 0)) pagina(r.v);
       deseneaza(b, r.v); ultim = r.v;
     });

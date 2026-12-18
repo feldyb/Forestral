@@ -54,11 +54,13 @@ for s in inceputuri():
         if t not in (5, 6, 7, 8, 9): continue
         e = {'t': t, 'v': round(o['VPOS']), 'h': round(o['HPOS']), 'w': round(o['WIDTH']), 'ht': round(o['HEIGHT'])}
         if t == 9: e['c'] = int(o['OBJCODE']); e['e'] = o['EXPR'].strip()
+        if t == 9 and o.get('PAGEBREAK'): e['pb'] = 1                            # grupul începe pe pagină nouă
         if t in (5, 8): e.update({'e': o['EXPR'].strip(), 's': o['FONTSIZE'] or 8, 'b': int(o['FONTSTYLE']) & 1, 'o': int(o['OFFSET'])})
         if t == 8 and o['PICTURE'].strip(): e['pic'] = o['PICTURE'].strip().strip('"')
         if t in (6, 7): e['p'] = int(o['PENSIZE'])
         if o.get('SUPEXPR', '').strip(): e['pw'] = o['SUPEXPR'].strip()          # tipărește dacă
         if o.get('SUPVALCHNG'): e['sv'] = 1                                       # nu repeta valoarea
+        if o.get('SUPVALCHNG') and o.get('SUPGROUP'): e['sg'] = int(o['SUPGROUP'])   # ...dar tipărește la schimbarea grupului sg
         lista.append(e)
     machete[titlu] = {'ob': lista}
 json.dump(machete, open(iesire, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

@@ -229,9 +229,47 @@
     return out;
   }
 
+  // ---------- L026 (și listele t021p): structura pe SUP / clasă de vârstă / grupă; „Sume” + „%” = subsolul grupei ----------
+  function structura(t, p) {
+    const c = cap(t), rows = fărăTitluri(t, p), z = zecimale(rows), ix = (n) => c.indexOf(n);
+    const out = []; let sup = null, cv = '', gr = '', sume = null, den = ['', ''];
+    const vn = (r) => varsRand(c, r, z);
+    rows.forEach((r) => {
+      const s = S(r[ix('sup')]).trim(), a = S(r[ix('cv')]).trim(), b = S(r[ix('gr')]).trim(), e = S(r[ix('elm')]).trim();
+      if (s !== sup) { if (sup !== null) out.push({ banda: 5, grup: 2, v: {} }); sup = s; out.push({ banda: 3, grup: 0, v: { sup: s }, paginaNoua: true }); }
+      if (e === 'Sume') { sume = r; den = a === 'TOTAL' ? ['TOTAL', ''] : /^total$/i.test(b) ? ['T.gr.', ''] : ['T.cl.', 'vrt.']; return; }
+      if (e === '%') {
+        const v = Object.assign(vn(sume || r), { sup, 'den1()': den[0], 'den2()': den[1] });
+        const al = { prt: 'prt', 'round(t021p.crst/t021p.sprt,1)': 'crsha', prk: 'prk', prvol: 'prvol', 'round(t021p.volt/t021p.sprt,0)': 'volha', 'round(t021p.vrtt/t021p.sprt,0)': 'vrta', 'round(t021p.clpt/t021p.sprt,1)': 'clpm' };
+        Object.keys(al).forEach((k) => { v[/^round/.test(k) ? k : 't021p.' + k] = v[al[k]]; });
+        for (let i = 1; i <= 5; i++) v['t021p.pr' + i] = r[ix('spr' + i)];
+        v['t021p.pr1+t021p.pr2+t021p.pr3+t021p.pr4+t021p.pr5'] = r[ix('sprt')];
+        for (let i = 1; i <= 3; i++) v['t021p.prc' + i] = r[ix('cns' + i)];
+        out.push({ banda: 5, grup: 0, v }); sume = null; return;
+      }
+      if (a) { cv = /^tot/i.test(a) ? 'T' : a; out.push({ banda: 3, grup: 1, v: { sup } }); }
+      if (b) { gr = /^t$/i.test(b) ? 'T' : b; out.push({ banda: 3, grup: 2, v: { sup } }); }
+      out.push({ banda: 4, v: Object.assign(vn(r), { sup, "iif(cv=9,'t',cv)": cv, "iif(gr=9,'t',gr)": gr }) });
+    });
+    if (sup !== null) out.push({ banda: 5, grup: 2, v: {} });
+    return out;
+  }
+
+  // ---------- L011: „fila” = pagina; AS2007 pune cel mult 31 de rânduri pe filă, fără să rupă o UA (cu rândul ei „Total”) ----------
+  const RANDURI_FILA = 31;
+  function sinteza(t, p, mac) {
+    const rows = fărăTitluri(t, p), file = []; let f = 1, n = 0, bloc = [];
+    const inchide = () => { if (!bloc.length) return; if (n && n + bloc.length > RANDURI_FILA) { f++; n = 0; } bloc.forEach(() => file.push(f)); n += bloc.length; bloc = []; };
+    rows.forEach((r, i) => { const u = S(r[0]).trim(); if (u && !/^total$/i.test(u)) inchide(); bloc.push(i); });
+    inchide();
+    let i = 0;
+    return general(t, p, mac, { fila: () => file[i++] });
+  }
+
   const cu = (campuri) => (t, p, mac) => general(t, p, mac, campuri);
   const ADAPTOARE = {
     '101': posibilitate, '1011': posibilitate, '160': subunitati, '130_1': ingrijire, '130_2': recapitulatie, '102': clase, '1021': elementeClase, '140': conservare,
+    '011': sinteza, '026': structura,
     '030': cu({ elm: (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOT' : v.elm) }),   // AS2007 taie „TOTAL” la lățimea câmpului
     '090': cu({ "iif(elm#'zzz',str(secv,2)+'   '+elm,'total')": (v) => (/^total$/i.test(S(v.elm).trim()) ? 'TOTAL' : v.elm) })
   };
