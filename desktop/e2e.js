@@ -1,6 +1,7 @@
 // Test automat al aplicației Windows (rulează Electron pe Linux sub xvfb):  xvfb-run -a node e2e.js
 // Importă ocolul 5004 (test/date, negit), exportă L011 în PDF și compară cuvintele cu originalul AS2007.
 const { _electron: electron } = require('playwright-core');
+require('./pregateste.js');   // web/ = fișierele Birou de acum
 const path = require('path'), fs = require('fs'), os = require('os'), { execSync } = require('child_process');
 const D = path.join(__dirname, '..', 'test', 'date', '5004');
 let esec = 0; const ok = (n, c, i) => { if (!c) esec++; console.log((c ? 'OK   ' : 'EȘEC ') + n + (i ? ' — ' + i : '')); };
@@ -26,6 +27,15 @@ let esec = 0; const ok = (n, c, i) => { if (!c) esec++; console.log((c ? 'OK   '
   const a2 = await electron.launch({ args: [__dirname, '--no-sandbox', '--user-data-dir=' + date] }); const p2 = await a2.firstWindow(); await p2.waitForTimeout(1500);
   ok('datele rămân după repornire', (await p2.evaluate(() => document.body.innerText)).includes('5004'));
   await a2.close();
+  // folderul de lucru AS2007 (os/osc/tot .dbf), într-un profil gol
+  const R = path.join(__dirname, '..'), XL = require(R + '/node_modules/xlsx'), DB = require(R + '/forestral-dbf.js'), IM = require(R + '/forestral-import.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'as-')), x = IM.dinXls(XL.readFile(D + '/os5004a.xls'), XL.readFile(D + '/os5004s.xls')), w = IM.laDbfAS(x.A, x.S);
+  fs.writeFileSync(dir + '/os5004.dbf', DB.scrieDbf({ campuri: DB.STRUCTURA.os, randuri: w.os })); fs.writeFileSync(dir + '/osc5004.dbf', DB.scrieDbf({ campuri: DB.STRUCTURA.osc, randuri: w.osc }));
+  fs.copyFileSync(D + '/tot5004.dbf', dir + '/tot5004.dbf');
+  const a3 = await electron.launch({ args: [__dirname, '--no-sandbox', '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'fbu-'))], env: Object.assign({}, process.env, { FORESTRAL_TEST_INCHIDE: 'da' }) }); const p3 = await a3.firstWindow(); await p3.waitForTimeout(1500);
+  await p3.setInputFiles('#o-dir', dir); await p3.waitForTimeout(3000);
+  ok('deschide folderul AS2007 (os5004/osc5004/tot5004.dbf)', await p3.evaluate(() => Birou.ocol && Birou.ocol.A.length === 790 && Birou.ocol.structura.ups.length === 10), await p3.innerText('#o-rap'));
+  await a3.close();
   ok('fără erori JS', !err.length, err.slice(0, 3).join(' | '));
   process.exit(esec ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

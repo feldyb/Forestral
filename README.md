@@ -117,6 +117,10 @@ Algoritmii au fost verificați pe două ocoale (5004 și 5005, ~4.700 elemente):
 
 `desktop/` împachetează Birou ca aplicație Windows (Electron), fără browser și fără internet: bibliotecile (xlsx, jsPDF) sunt incluse,
 PDF-urile și fișierele Excel se salvează prin „Salvare ca”, datele rămân pe calculator (%APPDATA%\Forestral Birou).
+
+**Legătura cu AS2007:** „📁 Deschide folderul AS2007” (ecranul Ocol) citește direct tabelele AS2007 `os<ocol>.dbf` (fișe + 8 elemente pe UA),
+`osc<ocol>.dbf` (valori calculate) și `tot<ocol>.dbf` (structura). „Exportă pentru AS2007” (ecranul Salvare) scrie `os<ocol>.dbf` + `osc<ocol>.dbf`
+într-un folder separat, pe care AS2007 îl preia cu **Utilitare → Import UP selectat** (înlocuiește UP-ul ales; UP-ul trebuie să existe în structura AS2007).
 La fiecare modificare în `main`, GitHub Actions (`.github/workflows/birou-exe.yml`) construiește `Forestral-Birou.exe` (portabil)
 și îl pune la **Releases → „Forestral Birou (Windows) — ultima versiune”**.
 

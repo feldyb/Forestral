@@ -138,7 +138,9 @@
         <label>Denumire <input id="o-den" size="30"></label>
         <button class="p" id="o-nou">Creează</button></div></div>
       <div class="card"><h3 style="margin-top:0">Import</h3>
-        <p class="nota">Alege unul sau mai multe fișiere: <b>os&lt;ocol&gt;a.xls</b> + <b>os&lt;ocol&gt;s.xls</b> (fișele AS2007), <b>tot&lt;ocol&gt;.dbf</b> (structura),
+        <p class="nota"><b>Din AS2007:</b> alege folderul de lucru al AS2007 (cel cu <b>os&lt;ocol&gt;.dbf</b>, <b>osc&lt;ocol&gt;.dbf</b>, <b>tot&lt;ocol&gt;.dbf</b>) — se citesc direct fișele, elementele, valorile calculate și structura.</p>
+        <div class="rand" style="margin-top:6px"><label class="buton p">📁 Deschide folderul AS2007<input type="file" id="o-dir" webkitdirectory directory style="display:none"></label></div>
+        <p class="nota" style="margin-top:10px">Sau alege fișiere: <b>os&lt;ocol&gt;.dbf</b> + <b>osc&lt;ocol&gt;.dbf</b>, <b>os&lt;ocol&gt;a.xls</b> + <b>os&lt;ocol&gt;s.xls</b> (exportul Excel al AS2007), <b>tot&lt;ocol&gt;.dbf</b> (structura),
         copia <b>.json</b> a unui ocol, sau fișele salvate din Forestral de pe telefon (.json).</p>
         <div class="rand" style="margin-top:8px"><input type="file" id="o-fis" multiple accept=".xls,.xlsx,.dbf,.json"><button class="p" id="o-imp">Importă</button></div>
         <div id="o-rap" style="margin-top:10px"></div></div>
@@ -149,6 +151,14 @@
       if (!await deschideOcol(ForestralDB.ocolNou({ cod, os: $('#o-os').value.trim(), denumire: $('#o-den').value.trim() }))) return; await salveazaAcum(); arata('structura');
     };
     $('#o-imp').onclick = () => importa([...$('#o-fis').files]);
+    $('#o-dir').onchange = (e) => {   // folderul de lucru AS2007: doar tabelele ocolului (os/osc/tot<cod>.dbf); dacă sunt mai multe ocoale, alegi unul
+      const f = [...e.target.files].filter((x) => /^(os|osc|tot)\d+\.dbf$/i.test(x.name)); e.target.value = '';
+      const coduri = [...new Set(f.map((x) => x.name.toLowerCase().match(/^(?:osc|os|tot)(\d+)/)[1]))].filter((c) => f.some((x) => x.name.toLowerCase() === 'os' + c + '.dbf'));
+      if (!coduri.length) { $('#o-rap').innerHTML = '<div>✗ În folderul ales nu e niciun os&lt;ocol&gt;.dbf al AS2007</div>'; return; }
+      let cod = coduri[0];
+      if (coduri.length > 1) { cod = (prompt('Folderul are mai multe ocoale: ' + coduri.join(', ') + '. Care se deschide?', coduri[0]) || '').trim(); if (!coduri.includes(cod)) return; }
+      importa(f.filter((x) => x.name.toLowerCase().replace(/^(osc|os|tot)/, '').startsWith(cod + '.')));
+    };
     const l = await st.depozit.lista();
     $('#o-lista').innerHTML = l.length ? `<table class="t"><tr><th>Cod</th><th>Denumire</th><th>Modificat</th><th></th></tr>${l.map((o) => `<tr><td>${esc(o.cod)}</td><td>${esc(o.denumire)}</td>
       <td>${o.modificat ? new Date(o.modificat).toLocaleString('ro-RO') : ''}</td><td><button class="mic p" data-d="${esc(o.cod)}">Deschide</button> <button class="mic" data-x="${esc(o.cod)}">Șterge</button></td></tr>`).join('')}</table>`
@@ -192,6 +202,13 @@
           rap.push(`✓ ${xa.name} + ${xs.name}: ${r.adaugate} UA adăugate, ${r.identice} identice, ${r.conflicte.length} diferite`);
         }
       }
+      for (const f of fisiere.filter((x) => /^os\d+\.dbf$/.test(nume(x)))) {   // tabelele AS2007: os = fișe + elemente, osc = valorile calculate
+        const cod = nume(f).match(/^os(\d+)/)[1], fc = fisiere.find((x) => nume(x) === 'osc' + cod + '.dbf');
+        if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); continue; } }
+        const os = ForestralDBF.citesteDbf(await citesteFisier(f)).randuri, osc = fc ? ForestralDBF.citesteDbf(await citesteFisier(fc)).randuri : [];
+        const r = ForestralDB.reuneste(st.ocol, ForestralImport.dinDbfAS(os, osc)); st.conflicte.push(...r.conflicte);
+        rap.push(`✓ ${f.name}${fc ? ' + ' + fc.name : ''}: ${r.adaugate} UA adăugate, ${r.identice} identice, ${r.conflicte.length} diferite` + (fc ? '' : ' — lipsește osc' + cod + '.dbf, valorile calculate sunt goale'));
+      }
       for (const f of fisiere.filter((x) => /^tot\d+\.dbf$/.test(nume(x)))) {
         const cod = nume(f).match(/^tot(\d+)/)[1];
         if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); continue; } }
@@ -199,7 +216,7 @@
         const v = ForestralImport.verificaNrUA(st.ocol.structura, st.ocol.A);
         rap.push(`✓ ${f.name}: ${st.ocol.structura.ups.length} UP-uri` + (v.length ? ` — numărul de UA diferă: ${v.map((x) => `UP ${x.up} (structură ${x.asteptat}, fișe ${x.gasit})`).join(', ')}` : st.ocol.A.length ? ' — numărul de UA corespunde pe toate UP-urile' : ''));
       }
-      const necunoscute = fisiere.filter((x) => !/\.json$|^os\d+[as]\.xlsx?$|^tot\d+\.dbf$/.test(nume(x)));
+      const necunoscute = fisiere.filter((x) => !/\.json$|^os\d+[as]\.xlsx?$|^(tot|os|osc)\d+\.dbf$/.test(nume(x)));
       necunoscute.forEach((f) => rap.push(`✗ ${f.name}: tip de fișier necunoscut`));
       if (st.ocol) { const u = upuri(); if (!u.includes(st.up)) st.up = u[0] || 0; marcheazaModificat(); await salveazaAcum(); }
     } catch (e) { rap.push('✗ Eroare: ' + e.message); console.error(e); }
@@ -469,9 +486,23 @@
       <div class="card"><p>Lucrul se salvează automat în acest browser. Browserul poate șterge datele (golirea istoricului, alt calculator), de aceea <b>salvează periodic o copie în fișier</b>.</p>
       <p class="nota" style="margin:6px 0">${o ? `Ocol ${esc(o.cod)} · ultima copie în fișier: ${o.salvatFisier ? new Date(o.salvatFisier).toLocaleString('ro-RO') : 'niciodată'}` : 'Niciun ocol deschis.'}</p>
       <div class="rand"><button class="p" id="z-copie"${o ? '' : ' disabled'}>Salvează copie (.json)</button><input type="file" id="z-fis" accept=".json"><button id="z-rest">Restaurează din copie</button></div></div>
-      <div class="card"><h3 style="margin-top:0">Export pentru AS2007 și Forestral (telefon)</h3><div class="rand"><button id="z-xls"${o ? '' : ' disabled'}>Exportă os${o ? esc(o.cod) : '…'}a.xls și os${o ? esc(o.cod) : '…'}s.xls</button></div></div>`;
+      <div class="card"><h3 style="margin-top:0">Export pentru AS2007 și Forestral (telefon)</h3>
+        <div class="rand"><button class="p" id="z-dbf"${o ? '' : ' disabled'}>Exportă pentru AS2007: os${o ? esc(o.cod) : '…'}.dbf + osc${o ? esc(o.cod) : '…'}.dbf</button></div>
+        <p class="nota" style="margin:6px 0 12px">Pune cele două fișiere într-un folder separat (nu în folderul de lucru al AS2007). În AS2007: <b>Utilitare → Import UP selectat</b>, alegi acel folder și UP-ul;
+        AS2007 înlocuiește UP-ul existent cu cel din Birou. UP-ul trebuie să existe deja în structura AS2007. Apoi rulează calculele în AS2007.</p>
+        <div class="rand"><button id="z-xls"${o ? '' : ' disabled'}>Exportă os${o ? esc(o.cod) : '…'}a.xls și os${o ? esc(o.cod) : '…'}s.xls</button></div></div>`;
     $('#z-copie').onclick = salveazaCopie;
     $('#z-rest').onclick = () => { const f = $('#z-fis').files[0]; if (!f) { toast('Alege fișierul copiei (.json)'); return; } importa([f]); };
+    $('#z-dbf').onclick = async () => {
+      let d; try { d = ForestralImport.laDbfAS(o.A, o.S); } catch (e) { toast('✗ ' + e.message); return; }
+      const fis = [['os' + o.cod + '.dbf', ForestralDBF.scrieDbf({ campuri: ForestralDBF.STRUCTURA.os, randuri: d.os })], ['osc' + o.cod + '.dbf', ForestralDBF.scrieDbf({ campuri: ForestralDBF.STRUCTURA.osc, randuri: d.osc })]];
+      if (window.showDirectoryPicker) {   // Chrome, Edge, aplicația Windows: alegi folderul și se scriu amândouă acolo
+        let dir; try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { if (e.name !== 'AbortError') toast('✗ ' + e.message); return; }
+        for (const [n, b] of fis) { const w = await (await dir.getFileHandle(n, { create: true })).createWritable(); await w.write(b); await w.close(); }
+        toast('✓ ' + fis.map((x) => x[0]).join(' + ') + ' în folderul „' + dir.name + '” (' + d.os.length + ' UA)'); return;
+      }
+      fis.forEach(([n, b], i) => setTimeout(() => descarca(n, new Blob([b], { type: 'application/octet-stream' })), i * 600)); toast('✓ ' + fis.map((x) => x[0]).join(' + '));
+    };
     $('#z-xls').onclick = () => { const w = ForestralImport.laXls(o.A, o.S, o.cod); XLSX.writeFile(w.a, w.numeA, { bookType: 'biff8' }); XLSX.writeFile(w.s, w.numeS, { bookType: 'biff8' }); toast('✓ ' + w.numeA + ', ' + w.numeS); };
   }
 
