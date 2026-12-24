@@ -1,0 +1,50 @@
+# Construiește Forestral Birou pentru Windows (.exe portabil) la fiecare modificare a aplicației în main
+# și îl pune la Releases → „Forestral Birou (Windows) — ultima versiune”.
+name: Birou .exe pentru Windows
+on:
+  push:
+    branches: [main]
+    paths: ['birou.*', '*.js', 'as2007_*', 'index.html', 'icon-*.png', 'desktop/**', '.github/workflows/birou-exe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Biblioteci (xlsx, jsPDF) și teste
+        run: |
+          npm ci
+          npm test
+      - name: Construiește .exe
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm version 1.0.${{ github.run_number }} --no-git-tag-version
+          npm run exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forestral-Birou-exe
+          path: desktop/dist/*.exe
+      - name: Mută eticheta birou-ultima pe commitul curent
+        shell: bash
+        run: |
+          git tag -f birou-ultima
+          git push -f origin birou-ultima
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: birou-ultima
+          name: Forestral Birou (Windows) — ultima versiune
+          body: |
+            Forestral Birou pentru Windows, construit automat din main (commit ${{ github.sha }}).
+            Descarcă fișierul .exe de mai jos și pornește-l; nu are nevoie de instalare și nici de internet.
+            La prima pornire Windows poate afișa „Windows a protejat PC-ul”: apasă „Mai multe informații” → „Rulează oricum”.
+          files: desktop/dist/*.exe
+          make_latest: true
+          fail_on_unmatched_files: true

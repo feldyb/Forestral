@@ -112,3 +112,13 @@ Algoritmii au fost verificați pe două ocoale (5004 și 5005, ~4.700 elemente):
 4. Exportul „Listă Fișe” în format AS (os<ocol>a.xls / os<ocol>s.xls) se poate reîncărca oricând.
 
 
+
+## Forestral Birou pentru Windows (.exe)
+
+`desktop/` împachetează Birou ca aplicație Windows (Electron), fără browser și fără internet: bibliotecile (xlsx, jsPDF) sunt incluse,
+PDF-urile și fișierele Excel se salvează prin „Salvare ca”, datele rămân pe calculator (%APPDATA%\Forestral Birou).
+La fiecare modificare în `main`, GitHub Actions (`.github/workflows/birou-exe.yml`) construiește `Forestral-Birou.exe` (portabil)
+și îl pune la **Releases → „Forestral Birou (Windows) — ultima versiune”**.
+
+Local: `cd desktop && npm install && npm start` (pornește aplicația), `npm run exe` (construiește .exe, pe Windows),
+`xvfb-run -a node e2e.js` (test automat: import 5004, L011 identic cu AS2007, datele rămân după repornire).

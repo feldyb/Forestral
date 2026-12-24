@@ -1,0 +1,44 @@
+{
+  "name": "forestral-birou",
+  "productName": "Forestral Birou",
+  "version": "1.0.0",
+  "description": "Forestral Birou - lucrul de birou pe un ocol (înlocuitor AS2007)",
+  "author": "feldyb",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "pregateste": "node pregateste.js",
+    "start": "node pregateste.js && electron .",
+    "exe": "node pregateste.js && electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "ro.feldyb.forestral.birou",
+    "productName": "Forestral Birou",
+    "files": [
+      "main.js",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "web/icon-512.png"
+    },
+    "portable": {
+      "artifactName": "Forestral-Birou.exe"
+    }
+  }
+}
