@@ -144,6 +144,7 @@
         copia <b>.json</b> a unui ocol, sau fișele salvate din Forestral de pe telefon (.json).</p>
         <div class="rand" style="margin-top:8px"><input type="file" id="o-fis" multiple accept=".xls,.xlsx,.dbf,.json"><button class="p" id="o-imp">Importă</button></div>
         <div id="o-rap" style="margin-top:10px"></div></div>
+      <div id="o-alege"></div>
       <div id="o-conf"></div>`;
     $('#o-nou').onclick = async () => {
       const cod = $('#o-cod').value.trim(); if (!/^\d{3,6}$/.test(cod)) { toast('Codul ocolului e format din cifre (ex. 5004)'); return; }
@@ -151,13 +152,35 @@
       if (!await deschideOcol(ForestralDB.ocolNou({ cod, os: $('#o-os').value.trim(), denumire: $('#o-den').value.trim() }))) return; await salveazaAcum(); arata('structura');
     };
     $('#o-imp').onclick = () => importa([...$('#o-fis').files]);
-    $('#o-dir').onchange = (e) => {   // folderul de lucru AS2007: doar tabelele ocolului (os/osc/tot<cod>.dbf); dacă sunt mai multe ocoale, alegi unul
+    $('#o-dir').onchange = async (e) => {   // folderul de lucru AS2007: alegi din listă ocolul și UP-urile (os/osc/tot<cod>.dbf)
       const f = [...e.target.files].filter((x) => /^(os|osc|tot)\d+\.dbf$/i.test(x.name)); e.target.value = '';
-      const coduri = [...new Set(f.map((x) => x.name.toLowerCase().match(/^(?:osc|os|tot)(\d+)/)[1]))].filter((c) => f.some((x) => x.name.toLowerCase() === 'os' + c + '.dbf'));
-      if (!coduri.length) { $('#o-rap').innerHTML = '<div>✗ În folderul ales nu e niciun os&lt;ocol&gt;.dbf al AS2007</div>'; return; }
-      let cod = coduri[0];
-      if (coduri.length > 1) { cod = (prompt('Folderul are mai multe ocoale: ' + coduri.join(', ') + '. Care se deschide?', coduri[0]) || '').trim(); if (!coduri.includes(cod)) return; }
-      importa(f.filter((x) => x.name.toLowerCase().replace(/^(osc|os|tot)/, '').startsWith(cod + '.')));
+      const n = (x) => x.name.toLowerCase(), oc = [];
+      for (const fo of f.filter((x) => /^os\d+\.dbf$/.test(n(x))).sort((a, b) => n(a).localeCompare(n(b)))) {
+        const cod = n(fo).match(/^os(\d+)/)[1], fis = f.filter((x) => n(x).replace(/^(osc|os|tot)/, '') === cod + '.dbf');
+        const ft = fis.find((x) => n(x) === 'tot' + cod + '.dbf'), ups = new Map();
+        try {
+          ForestralDBF.citesteDbf(await citesteFisier(fo)).randuri.forEach((r) => { if (!r._sters) ups.set(r.UP, (ups.get(r.UP) || 0) + 1); });
+          if (ft) ForestralDBF.structuraDinTot(ForestralDBF.citesteDbf(await citesteFisier(ft)).randuri).ups.forEach((u) => { if (!ups.has(u.up)) ups.set(u.up, 0); });
+        } catch (er) { console.error(er); continue; }
+        oc.push({ cod, fis, ups: [...ups.entries()].sort((a, b) => a[0] - b[0]), osc: fis.some((x) => n(x) === 'osc' + cod + '.dbf'), tot: !!ft });
+      }
+      if (!oc.length) { $('#o-alege').innerHTML = ''; $('#o-rap').innerHTML = '<div>✗ În folderul ales nu e niciun os&lt;ocol&gt;.dbf al AS2007</div>'; return; }
+      $('#o-alege').innerHTML = `<div class="card"><h3 style="margin-top:0">Ce aduci din AS2007</h3>
+        <div class="rand" style="align-items:flex-start;gap:30px"><div><b>Ocolul</b>${oc.map((o, i) => `<label style="display:block;margin-top:4px"><input type="radio" name="ocol" value="${o.cod}"${i ? '' : ' checked'}>
+          ${o.cod} — ${o.ups.reduce((s, u) => s + u[1], 0)} UA, ${o.ups.length} UP${o.osc ? '' : ' · <span class="err">fără osc' + o.cod + '.dbf</span>'}${o.tot ? '' : ' · fără structură (tot)'}</label>`).join('')}</div>
+        <div><b>UP-urile</b> <button class="mic" data-ups="toate">toate</button> <button class="mic" data-ups="niciunul">niciunul</button>
+          <div style="columns:2;margin-top:4px">${oc.map((o) => o.ups.map(([u, nr]) => `<label style="display:block" data-oc="${o.cod}"><input type="checkbox" data-up="${u}" data-oc="${o.cod}" checked> UP ${u} — ${nr} UA</label>`).join('')).join('')}</div></div></div>
+        <div class="rand" style="margin-top:10px"><button class="p" id="o-alege-ok">Importă selecția</button><button id="o-alege-nu">Renunță</button></div></div>`;
+      const ocol = () => $('#o-alege [name=ocol]:checked').value;
+      const arataUP = () => $$('#o-alege [data-oc]').forEach((x) => { x.hidden = x.dataset.oc !== ocol(); });
+      $$('#o-alege [name=ocol]').forEach((r) => { r.onchange = arataUP; }); arataUP();
+      $$('#o-alege [data-ups]').forEach((b) => { b.onclick = () => $$('#o-alege input[data-up]:not([hidden])').forEach((c) => { c.checked = b.dataset.ups === 'toate'; }); });
+      $('#o-alege-nu').onclick = () => { $('#o-alege').innerHTML = ''; };
+      $('#o-alege-ok').onclick = () => {
+        const o = oc.find((x) => x.cod === ocol()), sel = new Set($$('#o-alege input[data-up]:not([hidden])').filter((c) => c.checked).map((c) => +c.dataset.up));
+        if (!sel.size) { toast('Bifează cel puțin un UP'); return; }
+        $('#o-alege').innerHTML = ''; importa(o.fis, { ups: sel.size === o.ups.length ? null : sel });
+      };
     };
     const l = await st.depozit.lista();
     $('#o-lista').innerHTML = l.length ? `<table class="t"><tr><th>Cod</th><th>Denumire</th><th>Modificat</th><th></th></tr>${l.map((o) => `<tr><td>${esc(o.cod)}</td><td>${esc(o.denumire)}</td>
@@ -173,7 +196,8 @@
   }
 
   const citesteFisier = (f, ca) => new Promise((ok, nu) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => nu(r.error); ca === 'text' ? r.readAsText(f) : r.readAsArrayBuffer(f); });
-  async function importa(fisiere) {
+  async function importa(fisiere, opt) {
+    const doarUP = opt && opt.ups;   // Set de UP-uri alese din folderul AS2007 (null = toate)
     if (!fisiere.length) { toast('Alege întâi fișierele'); return; }
     const rap = []; const nume = (f) => f.name.toLowerCase();
     try {
@@ -206,13 +230,15 @@
         const cod = nume(f).match(/^os(\d+)/)[1], fc = fisiere.find((x) => nume(x) === 'osc' + cod + '.dbf');
         if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); continue; } }
         const os = ForestralDBF.citesteDbf(await citesteFisier(f)).randuri, osc = fc ? ForestralDBF.citesteDbf(await citesteFisier(fc)).randuri : [];
-        const r = ForestralDB.reuneste(st.ocol, ForestralImport.dinDbfAS(os, osc)); st.conflicte.push(...r.conflicte);
+        const r = ForestralDB.reuneste(st.ocol, ForestralImport.dinDbfAS(doarUP ? os.filter((x) => doarUP.has(x.UP)) : os, osc)); st.conflicte.push(...r.conflicte);
         rap.push(`✓ ${f.name}${fc ? ' + ' + fc.name : ''}: ${r.adaugate} UA adăugate, ${r.identice} identice, ${r.conflicte.length} diferite` + (fc ? '' : ' — lipsește osc' + cod + '.dbf, valorile calculate sunt goale'));
       }
       for (const f of fisiere.filter((x) => /^tot\d+\.dbf$/.test(nume(x)))) {
         const cod = nume(f).match(/^tot(\d+)/)[1];
         if (!st.ocol || st.ocol.cod !== cod) { const ex = await st.depozit.citeste(cod); if (!await deschideOcol(ex || ForestralDB.ocolNou({ cod }))) { rap.push('✗ Import oprit: ocolul deschis are modificări nesalvate'); continue; } }
-        st.ocol.structura = ForestralDBF.structuraDinTot(ForestralDBF.citesteDbf(await citesteFisier(f)).randuri);
+        const sn = ForestralDBF.structuraDinTot(ForestralDBF.citesteDbf(await citesteFisier(f)).randuri);
+        if (doarUP) sn.ups = ((st.ocol.structura && st.ocol.structura.ups) || []).filter((u) => !doarUP.has(u.up)).concat(sn.ups.filter((u) => doarUP.has(u.up))).sort((a, b) => a.up - b.up);   // celelalte UP-uri rămân
+        st.ocol.structura = sn;
         const v = ForestralImport.verificaNrUA(st.ocol.structura, st.ocol.A);
         rap.push(`✓ ${f.name}: ${st.ocol.structura.ups.length} UP-uri` + (v.length ? ` — numărul de UA diferă: ${v.map((x) => `UP ${x.up} (structură ${x.asteptat}, fișe ${x.gasit})`).join(', ')}` : st.ocol.A.length ? ' — numărul de UA corespunde pe toate UP-urile' : ''));
       }

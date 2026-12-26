@@ -1,4 +1,5 @@
 /* Forestral Birou - interfata pentru PC (tema Forestral: verde #1b5e2e) */
+[hidden]{display:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--v:#1b5e2e;--v2:#2e7d46;--vd:#e8f3ec;--g:#666;--b:#dcdcdc;--r:#c62828;--rd:#fdecea;--y:#fff3c4}
 html,body{height:100%}
